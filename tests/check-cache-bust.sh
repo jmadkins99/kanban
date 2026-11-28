@@ -9,7 +9,7 @@ set -u
 cd "$(dirname "$0")"
 CHECK="$PWD/cache-bust.sh"
 
-WORK=$(mktemp -d)
+WORK=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORK"' EXIT
 FAILED=0
 
@@ -47,13 +47,14 @@ fresh() {
 # expect <pass|fail> <name> [output pattern]: runs the check on $REPO.
 expect() {
     local out code
+    bad() { echo "  FAIL - $2: $1:"; echo "$out" | sed 's/^/         /'; FAILED=1; }
     out=$(bash "$CHECK" "$REPO" 2>&1); code=$?
     if [ "$1" = pass ] && [ $code -ne 0 ]; then
-        echo "  FAIL - $2: expected a pass, got exit $code:"; echo "$out" | sed 's/^/         /'; FAILED=1
+        bad "expected a pass, got exit $code" "$2"
     elif [ "$1" = fail ] && [ $code -eq 0 ]; then
-        echo "  FAIL - $2: expected a failure, got a pass:"; echo "$out" | sed 's/^/         /'; FAILED=1
+        bad "expected a failure, got a pass" "$2"
     elif [ -n "${3:-}" ] && ! grep -qE "$3" <<< "$out"; then
-        echo "  FAIL - $2: output lacks /$3/:"; echo "$out" | sed 's/^/         /'; FAILED=1
+        bad "output lacks /$3/" "$2"
     else
         echo "  ok   - $2"
     fi
@@ -83,9 +84,17 @@ expect pass "js/ changed and every ?v= bumped"
 fresh htmlonly; page 5 5 5; echo '<!-- note -->' >> "$REPO/index.html"; g commit -qam html
 expect pass "only index.html changed"
 
-fresh behind; echo a2 > "$REPO/js/a.js"; page 6 6 6; g commit -qam change
-g update-ref refs/remotes/origin/main HEAD; g checkout -q -b feat2; echo b2 > "$REPO/js/b.js"; g commit -qam change2
-expect fail "N must beat origin/main's N, not the branch's old one" 'bump every \?v= to 7'
+# origin/main moves on to ?v=6 after feat branched off at 5; feat bumps to 6 too.
+fresh behind; g checkout -q main; echo b2 > "$REPO/js/b.js"; page 6 6 6; g commit -qam main6
+g update-ref refs/remotes/origin/main HEAD; g checkout -q feat
+echo a2 > "$REPO/js/a.js"; page 6 6 6; g commit -qam change
+expect fail "N must beat origin/main's N, not the merge base's" 'bump every \?v= to 7'
+
+fresh zeros; page 5 05 5
+expect fail "?v=05 and ?v=5 differ" 'differ'
+
+fresh datasrc; sed -i 's|<script src="js/b.js?v=5">|<script data-src="js/c.js" src="js/b.js?v=5">|' "$REPO/index.html"
+expect pass "data-src is not read as src"
 
 fresh onmain; g checkout -q main; echo a2 > "$REPO/js/a.js"; g commit -qam change
 expect pass "on main the bump check is skipped"

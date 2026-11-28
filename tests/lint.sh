@@ -10,5 +10,5 @@ cd "$(dirname "$0")"
 [ -d node_modules ] || npm ci --no-audit --no-fund || exit 1
 
 ESLINT=0; ( cd .. && tests/node_modules/.bin/eslint -c tests/eslint.config.js index.html js tests --ignore-pattern "tests/node_modules/" ) || ESLINT=1
-BUST=0; bash cache-bust.sh || BUST=1
-[ $ESLINT -eq 0 ] && [ $BUST -eq 0 ] && echo "PASS  lint"
+CACHE_BUST=0; bash cache-bust.sh || CACHE_BUST=1
+[ $ESLINT -eq 0 ] && [ $CACHE_BUST -eq 0 ] && echo "PASS  lint"
