@@ -2,6 +2,8 @@
 
 Run everything from this folder (`cd tests`). `npm ci` runs by itself when `node_modules` is missing. CI is the gate: its required `test` job joins lint, the E2E cases in 4 shards, sync and the runner self-test.
 
+A run can take minutes, and a slow one is not stuck. Wait for it to finish, in the foreground or in one blocking wait, instead of stopping it. Rough times on CI: lint about 15 seconds, a case shard under a minute, `check-runner.sh` about 2 minutes, `sync.sh` about 3 minutes and `all.sh` about 3 minutes. Locally they take longer, plus any wait for the machine-wide lock while another run holds it.
+
 ## The E2E cases: `run.sh`
 
 `bash run.sh <pattern>` runs the cases in `cases/` whose name contains the pattern; a pattern that matches nothing is an error. With no pattern it runs every case. The header comment of `run.sh` explains why running the cases in parallel is safe (one Chrome per slot, one browser context per case), so it is not repeated here. The last line of the output is the verdict: `PASS` or `FAIL  cases: a.js b.js`.
