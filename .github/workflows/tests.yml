@@ -29,13 +29,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Full history and every branch: lint's ?v= bump check (cache-bust.sh)
+      # compares the branch with its merge base with origin/main, which a
+      # shallow one-branch checkout lacks.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24
       - name: Lint (tests/lint.sh, the same command as locally)
         working-directory: tests
         run: bash lint.sh
+      - name: The ?v= check's self-test (tests/check-cache-bust.sh)
+        working-directory: tests
+        run: bash check-cache-bust.sh
 
   cases:
     name: cases (shard ${{ matrix.shard }}/4)
