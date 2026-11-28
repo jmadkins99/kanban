@@ -15,14 +15,15 @@
 # process (run.sh with TEST_HOLD_LOCK=1), and the case batch and sync run with
 # TEST_LOCK_HELD=1 so they do not wait on the lock their own parent holds.
 # Output: sync's output goes to a file and is printed in one piece after the
-# cases, so the two never interleave.
+# cases, so the two never interleave. A copy is kept as sync.log in the
+# last-run folder, and sync's FLAKY lines are added to summary.txt.
 # Stopping (Ctrl+C, TERM): the cases are stopped (run.sh publishes what it has),
 # sync's whole process tree (emulators included) is killed, then the lock is
 # released.
 # TEST_LINT_CMD and TEST_SYNC_CMD replace the lint and sync commands
 # (check-runner.sh only).
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 . ./proc.sh
 
 LINT_CMD="${TEST_LINT_CMD:-bash lint.sh}"
@@ -99,5 +100,21 @@ SYNC_PID=''
 echo
 echo "── sync ──"
 cat "$WORK/sync.log"
+
+# Keep sync's output next to the cases' logs, and put its FLAKY lines (its own
+# or a board-shown reload marker in its output) into the summary.
+OUT_DIR="${TEST_OUT_DIR:-.last-run}"
+if [ -d "$OUT_DIR" ]; then
+    cp "$WORK/sync.log" "$OUT_DIR/sync.log"
+    # The FLAKY lines sync.sh printed itself are already on the terminal (in
+    # sync.log above); only the ones made here from a raw marker are new there.
+    grep '^FLAKY  sync:' "$WORK/sync.log" > "$WORK/sync-flaky-printed"
+    flaky_lines "$WORK/sync.log" > "$WORK/sync-flaky-new"
+    cat "$WORK/sync-flaky-printed" "$WORK/sync-flaky-new" > "$WORK/sync-flaky"
+    if [ -s "$WORK/sync-flaky" ]; then
+        { echo "FLAKY in sync ($(wc -l < "$WORK/sync-flaky" | tr -d ' ')), look into these:"; sed 's/^/  /' "$WORK/sync-flaky"; } >> "$OUT_DIR/summary.txt"
+        if [ -s "$WORK/sync-flaky-new" ]; then cat "$WORK/sync-flaky-new"; fi
+    fi
+fi
 
 if [ -z "$failed" ]; then echo "PASS  all"; else echo "FAIL $failed"; exit 1; fi

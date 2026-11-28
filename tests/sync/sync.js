@@ -27,7 +27,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { openApp, token, moveCard, editCard, clickAway, fakeClock, setClock, wake } = require('../lib');
+const { pinnedSdkFallbacks, openApp, token, moveCard, editCard, clickAway, fakeClock, setClock, wake } = require('../lib');
 
 const OWNER = /userId == '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '../../firebase/firestore.rules'), 'utf8'))[1];
 const DEMO = require('../fixtures/demo-board.json');
@@ -95,7 +95,9 @@ async function setup() {
         return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     })();
 
+    console.log('setup: opening A');
     a = await openApp([fakeClock(), devOptIn, traceOptIn]);
+    console.log('setup: opening B');
     b = await openApp([fakeClock(), traceOptIn, new Function(`
         localStorage.setItem('nullboard.firebaseDev', 'true');
         if (! localStorage.getItem('nullboard.history'))
@@ -112,16 +114,19 @@ async function setup() {
     assert.ok(await a.page.evaluate(() => $('.config .sync-out').css('display') == 'none'));
 
     // A's local edit goes up to the empty cloud on first sign-in.
+    console.log('setup: signing in A');
     await editFirstCard(a.page, 'from A before sign-in');
     await signIn(a, OWNER);
     assert.ok(await a.page.evaluate(() => $('.config .sync-out').css('display') != 'none'), 'menu offers sign-out');
     assert.strictEqual(await a.page.evaluate(() => $('.firebase-emulator-warning').filter(':visible').length), 0, 'no emulator banner over the XP bar');
+    console.log('setup: first upload');
     for (let i = 0; i < 50 && ((await cloudBoard(a.page)) || { lists: [] }).lists[0]?.notes[0]?.text != 'from A before sign-in'; i++)
         await new Promise((r) => setTimeout(r, 200));
     assert.strictEqual((await cloudBoard(a.page)).lists[0].notes[0].text, 'from A before sign-in', 'local board uploaded');
 
     // B signs in to the same account: gets A's board as a new revision,
     // and its own History day goes up.
+    console.log('setup: signing in B');
     const bBefore = await firstCard(b.page);
     await signIn(b, OWNER);
     await waitFor(b.page, () => NB.board.lists[0].notes[0].text == 'from A before sign-in').catch(async (e) => {
@@ -132,12 +137,18 @@ async function setup() {
         const aUid = await a.page.evaluate(() => firebase.auth().currentUser.uid);
         throw new Error("B never got A's board: " + JSON.stringify({ aUid, ...diag }) + ' ' + e.message);
     });
+    console.log('setup: History import');
     const undoTo = await b.page.evaluate(() => {
         const hist = NB.storage.getBoardIndex().get(NB.board.id).history; // newest first
         return NB.storage.loadBoard(NB.board.id, hist[1]).lists[0].notes[0].text;
     });
     assert.strictEqual(undoTo, bBefore, 'the cloud board landed as a new revision, so Undo has B\'s own');
     await waitFor(a.page, (day) => loadHistory().some((e) => e.day == day), oldDay); // imported, and live on A
+    assertSdkLocal();
+}
+
+function assertSdkLocal() {
+    assert.deepStrictEqual(pinnedSdkFallbacks, [], 'the Firebase SDK came from the local copy, not the network');
 }
 
 // A scenario's starting board: A saves the demo board, its first Card's text
@@ -520,6 +531,7 @@ scenario('rules', async () => {
             await settled();
         }
         assert.deepStrictEqual([...a.errors, ...b.errors], [], 'no page errors');
+        assertSdkLocal();
     } finally {
         if (a) await a.close();
         if (b) await b.close();

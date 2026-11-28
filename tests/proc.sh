@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Helpers shared by all.sh and sync.sh (source it; it is not run on its own).
 #
 # kill_tree <pid>: kills a process and everything it started, so a Firebase
@@ -38,4 +39,18 @@ take_test_lock() {
 }
 drop_test_lock() {
     if [ -n "$HOLDER" ]; then kill "$HOLDER" 2> /dev/null; wait "$HOLDER" 2> /dev/null; HOLDER=''; fi
+}
+
+# flaky_lines <log> [warn]: one FLAKY line for each FLAKY-MARKER: line at the
+# start of a line in <log> (lib.js's board-shown helper prints it when it has
+# to reload), naming the last `setup:` or `scenario:` line before it. With
+# `warn` it also prints a GitHub Actions warning when run under Actions.
+flaky_lines() {
+    awk -v warn="${2:-}" -v actions="${GITHUB_ACTIONS:-}" '
+        /^(setup|scenario): / { where = $0 }
+        /^FLAKY-MARKER:/ {
+            line = "FLAKY  sync: board-shown reload in " (where == "" ? "(before any setup step)" : where)
+            print line
+            if (warn != "" && actions != "") print "::warning title=FLAKY test::" line
+        }' "$1"
 }

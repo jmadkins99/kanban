@@ -13,7 +13,7 @@
 # `npm install` for a custom cases folder, so install it first).
 
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -54,9 +54,9 @@ runner_bg() {
 lock_pid() { sed -n 's/^pid=//p' "$LOCK/info" 2>/dev/null; }
 has() { grep -q -- "$2" "$WORK/$1.out"; }   # has <label> <fixed text>
 # wait_for <label> <fixed text>: polls a background run's output for up to 15s.
-wait_for() { local n; for n in $(seq 1 75); do has "$1" "$2" && return 0; sleep 0.2; done; return 1; }
+wait_for() { for _ in $(seq 1 75); do has "$1" "$2" && return 0; sleep 0.2; done; return 1; }
 # wait_file <path>: polls up to 15s for a non-empty file.
-wait_file() { local n; for n in $(seq 1 75); do [ -s "$1" ] && return 0; sleep 0.2; done; return 1; }
+wait_file() { for _ in $(seq 1 75); do [ -s "$1" ] && return 0; sleep 0.2; done; return 1; }
 write_lock() { mkdir -p "$LOCK"; printf 'repo=%s\npid=%s\nstarted=%s\n' "$1" "$2" "$3" > "$LOCK/info"; }   # write_lock <repo> <pid> <epoch>
 
 echo "mixed run: pass, fail and a flaky case"
@@ -67,7 +67,8 @@ grep -q "^FAILED" "$OUT_MIXED/summary.txt" && grep -q "02-fail" "$OUT_MIXED/summ
 grep -q "^FLAKY" "$OUT_MIXED/summary.txt" && grep -q "03-flaky" "$OUT_MIXED/summary.txt" && ok "summary lists the flaky case as FLAKY" || fail "summary misses FLAKY 03-flaky"
 has mixed "FLAKY" && ok "FLAKY is in the printed output too" || fail "FLAKY not printed"
 [ -f "$OUT_MIXED/01-pass.log" ] && [ -f "$OUT_MIXED/02-fail.log" ] && [ -f "$OUT_MIXED/03-flaky.log" ] && ok "one output file per case" || fail "missing per-case files in last-run folder"
-[ "$(ls "$OUT_MIXED" | grep -c '\.log$')" = 3 ] && ok "no extra per-case files" || fail "unexpected number of .log files"
+LOGS=("$OUT_MIXED"/*.log)
+[ "${#LOGS[@]}" = 3 ] && ok "no extra per-case files" || fail "unexpected number of .log files"
 grep -q "SELFTEST-FAIL-MARKER" "$OUT_MIXED/02-fail.log" && ok "failed case's output is in its file" || fail "02-fail.log lacks the case's output"
 grep -q "SELFTEST-FLAKY-MARKER" "$OUT_MIXED/03-flaky.log" && ok "flaky case's first attempt is in its file" || fail "03-flaky.log lacks the first attempt"
 grep -q "^PASSED" "$OUT_MIXED/summary.txt" && grep -q "01-pass" "$OUT_MIXED/summary.txt" && ok "summary lists the passed case" || fail "summary misses 01-pass"
@@ -194,9 +195,9 @@ echo "setTimeout(() => {}, 15000);" > "$SLOWD/01-slow.js"
 ( exec env -u TEST_LOCK_FILE "${LOCK_ENV[@]}" TMPDIR="$WORK/tmpA" TEST_CASES_DIR="$SLOWD" TEST_OUT_DIR="$WORK/out-default-lock" TEST_JOBS=1 \
     bash run.sh > "$WORK/default-lock.out" 2>&1 ) &
 DL_PID=$!
-for n in $(seq 1 50); do [ -s "$WANT_LOCK/info" ] && break; sleep 0.2; done
+for _ in $(seq 1 50); do [ -s "$WANT_LOCK/info" ] && break; sleep 0.2; done
 { [ -d "$WANT_LOCK" ] && grep -q "^pid=$DL_PID$" "$WANT_LOCK/info"; } && ok "lock is in the user's temp folder, not in the session's TMPDIR" || fail "lock not at $WANT_LOCK"
-ls "$WORK/tmpA" | grep -q "machine-test-run" && fail "lock was created under TMPDIR" || ok "nothing created under TMPDIR"
+compgen -G "$WORK/tmpA/*machine-test-run*" >/dev/null && fail "lock was created under TMPDIR" || ok "nothing created under TMPDIR"
 kill -TERM "$DL_PID" 2>/dev/null; wait "$DL_PID" 2>/dev/null
 [ ! -e "$WANT_LOCK" ] && ok "default lock released" || fail "default lock left behind"
 
@@ -342,15 +343,39 @@ runner open TEST_CASES_DIR=selftest-open-cases TEST_SLOT_CHROME=1 TEST_JOBS=1 ba
 grep -q "slot Chrome: nothing left behind" "$WORK/out-open/01-open-throws.log" && ok "on a slot Chrome: no context or page left behind" || fail "slot Chrome check did not run"
 grep -q "own Chrome: exited" "$WORK/out-open/01-open-throws.log" && ok "on its own Chrome: the Chrome exited" || fail "own Chrome check did not run"
 
+# ── a board-shown reload is FLAKY ────────────────────────────────────────────
+# selftest-reload-cases/01-reload.js hides the board on its first load only, so
+# the library's board-shown helper really reloads (about 15 s of real wait) and
+# the case passes on its first attempt. The runner must still list it as FLAKY.
+echo "a case that passed only after the board-shown helper reloaded is FLAKY"
+runner reload TEST_CASES_DIR=selftest-reload-cases TEST_SLOT_CHROME=1 TEST_JOBS=1 GITHUB_ACTIONS=true bash run.sh
+[ "$CODE" = 0 ] && ok "the run exits 0" || fail "reload run exit $CODE"
+grep -q "^FLAKY" "$WORK/out-reload/summary.txt" && grep -q "01-reload" "$WORK/out-reload/summary.txt" && ok "summary lists the case as FLAKY although it passed first time" || fail "01-reload not listed as FLAKY"
+has reload "::warning" && ok "CI annotation printed" || fail "no ::warning annotation for the reload"
+grep -q "^RESULT: FLAKY" "$WORK/out-reload/01-reload.log" && ok "the case's file says FLAKY" || fail "01-reload.log does not say FLAKY"
+
 # ── all.sh: lint, then sync alongside the cases, one lock ────────────────────
 # Lint and sync are stubs (TEST_LINT_CMD, TEST_SYNC_CMD); the cases are the
 # made-up ones. The sync stub logs when it starts and ends.
 echo "all.sh runs sync alongside the cases and fails if any part fails"
-ALOG="$WORK/all-sync.log"
 runner all-ok TEST_CASES="01-pass 03-flaky" TEST_LINT_CMD=true TEST_SYNC_CMD="echo sync-ran" bash all.sh
 [ "$CODE" = 0 ] && [ "$(tail -n 1 "$WORK/all-ok.out")" = "PASS  all" ] && ok "everything passing: exit 0, last line PASS  all" || fail "all-passing run: exit $CODE, last line: $(tail -n 1 "$WORK/all-ok.out")"
 has all-ok "sync-ran" && ok "sync's output is printed" || fail "sync's output missing"
 [ ! -d "$LOCK" ] && ok "the lock is released at the end" || fail "the lock is still held after all.sh"
+
+# A sync stub that prints a reload marker and a setup line: the summary shows
+# FLAKY, and sync.log in the last-run folder holds the stub's whole output.
+cat > "$WORK/marker-sync.sh" <<'EOF2'
+echo "stub sync line one"
+echo "setup: signing in A"
+echo "FLAKY-MARKER: board-shown reload"
+echo "stub sync last line"
+EOF2
+runner all-marker TEST_CASES="01-pass" TEST_LINT_CMD=true TEST_SYNC_CMD="bash $WORK/marker-sync.sh" bash all.sh
+[ "$CODE" = 0 ] && ok "a marker in sync's output does not fail the run" || fail "marker run exit $CODE"
+sed -n '/^FLAKY/,$p' "$WORK/out-all-marker/summary.txt" | grep -q "sync.*signing in A" && ok "summary shows sync's FLAKY line, naming the setup step" || fail "summary lacks sync's FLAKY line"
+has all-marker "FLAKY" && ok "FLAKY is printed" || fail "FLAKY not printed by all.sh"
+[ "$(cat "$WORK/out-all-marker/sync.log" 2>/dev/null)" = "$(bash "$WORK/marker-sync.sh")" ] && ok "sync.log holds the stub's whole output" || fail "sync.log differs from the stub's output"
 
 # Sync really runs alongside a case. Each side waits (up to 10 s) for a file the
 # other writes, so the two exit 0 only if they were running at the same time:

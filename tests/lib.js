@@ -94,16 +94,51 @@ async function launch() {
 // and three case Chromes at once) a load was seen to finish without the board
 // ever showing, so a sync setup step died after Puppeteer's 30 s default. The
 // cause was not found (the app's scripts are local; a dropped request is the
-// likeliest), and waiting longer cannot help a script that never arrived, so:
-// wait 15 s, then reload once and give the board 30 s more.
+// likeliest; the sync pages also load the Firebase SDK, which the page opener
+// serves from the local copy, see serveSdkLocally), and waiting longer cannot
+// help a script that never arrived, so: wait 15 s, then reload once and give
+// the board 30 s more. The reload prints a FLAKY-MARKER line, which the case
+// runner and sync.sh report as FLAKY, so it never hides a flake.
 async function boardShown(page) {
     try {
         await page.waitForSelector('.wrap .board', { timeout: 15000 });
     } catch (e) {
         if (e.name !== 'TimeoutError') throw e;
+        console.log('FLAKY-MARKER: board-shown reload, the board did not appear within 15 s');
         await page.reload({ waitUntil: 'load' });
         await page.waitForSelector('.wrap .board', { timeout: 30000 });
     }
+}
+
+// The Firebase SDK the sync pages load from Google's CDN is answered from the
+// `firebase` npm package, pinned at the version js/sync.js loads (lint checks
+// they match), so a slow CDN can't hold back a page's load event. A request
+// the local copy can't answer (another version or file, e.g. from an older
+// commit under the skew test) goes to the network, with one line saying so.
+// pinnedSdkFallbacks lists the pinned version's requests that did: sync fails
+// on any.
+const SDK_CDN = 'https://www.gstatic.com/firebasejs/';
+const SDK_VERSION = require('./package.json').devDependencies.firebase;
+const SDK_DIR = path.join(__dirname, 'node_modules', 'firebase');
+// The bytes come from node_modules, so serve only the version installed there
+// (a stale install after a pin bump then fails sync's network check).
+const SDK_INSTALLED = require('firebase/package.json').version;
+const pinnedSdkFallbacks = [];
+
+async function serveSdkLocally(page) {
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+        if (req.isInterceptResolutionHandled()) return;
+        const url = req.url();
+        if (!url.startsWith(SDK_CDN)) return req.continue();
+        const [version, file, ...rest] = url.slice(SDK_CDN.length).split('?')[0].split('/');
+        const local = path.join(SDK_DIR, file || '');
+        if (version === SDK_INSTALLED && !rest.length && /^firebase-[a-z-]+-compat\.js$/.test(file) && fs.existsSync(local))
+            return req.respond({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(local) });
+        console.log('Firebase SDK request not served locally: ' + url);
+        if (version === SDK_VERSION) pinnedSdkFallbacks.push(url);
+        return req.continue();
+    });
 }
 
 // Opens the app. `seed` (optional; a function, script text, or a list of them
@@ -119,6 +154,7 @@ async function openApp(seed, { demo = true, root = ROOT } = {}) {
     try {
         browser = await launch();
         const page = await browser.newPage();
+        await serveSdkLocally(page);
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('dialog', (d) => d.accept());
         for (const s of [].concat(seed || [])) await page.evaluateOnNewDocument(s);
@@ -340,4 +376,4 @@ const iosTapper = async (page) => {
     };
 };
 
-module.exports = { WAIT_MS, launch, launchChrome, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
+module.exports = { pinnedSdkFallbacks, WAIT_MS, launch, launchChrome, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };

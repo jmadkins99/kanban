@@ -7,7 +7,7 @@
 # wrong. Exits non-zero on RED. Needs Java 21+.
 set -u
 [ $# = 1 ] || { echo "usage: bash sync/skew.sh <commit>"; exit 2; }
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 [ -d node_modules ] || npm ci --no-audit --no-fund || exit 1
 
@@ -23,5 +23,7 @@ SKEW_ROOT=$(win "$tmp/old") SKEW_OUT=$(win "$tmp/verdict") SKEW_COMMIT="$1" \
     npx -y firebase-tools@15.36.0 emulators:exec --project demo-kanban --only auth,firestore \
     "node ../tests/sync/skew.js" > "$tmp/log" 2>&1
 status=$?
+# The log is deleted with $tmp, so show the SDK requests that missed the local copy.
+grep 'Firebase SDK request not served locally' "$tmp/log"
 if [ -s "$tmp/verdict" ]; then cat "$tmp/verdict"; else echo "ERROR  skew $1"; tail -20 "$tmp/log" | sed 's/^/      /'; fi
 exit $status

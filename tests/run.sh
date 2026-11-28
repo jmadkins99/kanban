@@ -30,7 +30,7 @@
 # reaching for when a failure looks timing-dependent.
 
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 # Where the cases live, and where this run's output goes. Both exist for the
 # runner self-test (check-runner.sh), which points the runner at a folder of
@@ -445,14 +445,14 @@ slot_stop() {
 # cannot.
 slot_ensure() {
     [ "$SLOT_CHROME" = 1 ] || return 0
-    local f="$STATE/chrome-$1.ws" n
+    local f="$STATE/chrome-$1.ws"
     if [ -n "$SLOT_PID" ] && kill -0 "$SLOT_PID" 2>/dev/null; then return 0; fi
     slot_stop
     rm -f "$f"
     SLOT_PROFILE="$STATE/profile-$1-$RANDOM$RANDOM"
     node slot-chrome.js "$f" "$SLOT_PROFILE" > "$STATE/chrome-$1.log" 2>&1 &
     SLOT_PID=$!
-    for n in $(seq 1 300); do                       # up to 60 s
+    for _ in $(seq 1 300); do                       # up to 60 s
         if [ -s "$f" ]; then SLOT_WS=$(cat "$f"); return 0; fi
         kill -0 "$SLOT_PID" 2>/dev/null || break
         sleep 0.2
@@ -583,7 +583,15 @@ for i in "${!NAMES[@]}"; do
     out="$OUT_DIR/$name.log"
     [ "${SERIAL[$i]}" = 1 ] && label="$name (serial)" || label="$name"
     printf "▶ %s ... " "$label"
-    if [ "$code" = "0" ]; then
+    if [ "$code" = "0" ] && grep -q '^FLAKY-MARKER:' "$STATE/$key.log"; then
+        # Passed first time, but lib.js's board-shown helper had to reload (it
+        # prints the marker), which would otherwise hide the flake.
+        echo "FLAKY: passed ($t1), but the board-shown helper had to reload"
+        PASSED=$((PASSED + 1))
+        FLAKY_LIST+=("$name  passed first time ($t1), but the board-shown helper had to reload")
+        { echo "RESULT: FLAKY (passed in $t1, but the board-shown helper had to reload)"; cat "$STATE/$key.log"; } > "$out"
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning title=FLAKY test::$name needed a board-shown reload"; fi
+    elif [ "$code" = "0" ]; then
         echo "PASS ($t1)"
         PASSED=$((PASSED + 1))
         PASSED_LIST+=("$name  $t1")
@@ -624,7 +632,7 @@ write_summary() {
         echo "FAILED (${#FAILED_LIST[@]}):"; printf '  %s\n' "${FAILED_LIST[@]}"
     fi
     if [ "${#FLAKY_LIST[@]}" -gt 0 ]; then
-        echo "FLAKY (${#FLAKY_LIST[@]}), passed only on retry, look into these:"; printf '  %s\n' "${FLAKY_LIST[@]}"
+        echo "FLAKY (${#FLAKY_LIST[@]}), passed only on retry or after a board-shown reload, look into these:"; printf '  %s\n' "${FLAKY_LIST[@]}"
     fi
     if [ "${#PASSED_LIST[@]}" -gt 0 ]; then
         echo "PASSED (${#PASSED_LIST[@]}):"; printf '  %s\n' "${PASSED_LIST[@]}"
