@@ -8,6 +8,7 @@
   "devDependencies": {
     "eslint": "^9.39.5",
     "eslint-plugin-html": "^8.2.1",
+    "firebase": "10.14.1",
     "globals": "^15.15.0",
     "puppeteer-core": "^25.17.0"
   }

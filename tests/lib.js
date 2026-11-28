@@ -93,8 +93,9 @@ async function launch() {
 // Waits for the board after a page load. Under heavy load (sync's emulators
 // and three case Chromes at once) a load was seen to finish without the board
 // ever showing, so a sync setup step died after Puppeteer's 30 s default. The
-// cause was not found (the app's scripts are local; a dropped request is the
-// likeliest), and waiting longer cannot help a script that never arrived, so:
+// cause was not found (the cases' scripts are local; a dropped request is the
+// likeliest; the sync pages also load the Firebase SDK, which the page opener
+// serves from the local copy, see serveSdkLocally), and waiting longer cannot help a script that never arrived, so:
 // wait 15 s, then reload once and give the board 30 s more.
 async function boardShown(page) {
     try {
@@ -104,6 +105,34 @@ async function boardShown(page) {
         await page.reload({ waitUntil: 'load' });
         await page.waitForSelector('.wrap .board', { timeout: 30000 });
     }
+}
+
+// The Firebase SDK the sync pages load from Google's CDN is answered from the
+// `firebase` npm package, pinned at the version js/sync.js loads (lint checks
+// they match), so a slow CDN can't hold back a page's load event. A request
+// the local copy can't answer (another version or file, e.g. from an older
+// commit under the skew test) goes to the network, with one line saying so.
+// sdkNetworkRequests lists the pinned version's requests that did: sync fails
+// on any.
+const SDK_CDN = 'https://www.gstatic.com/firebasejs/';
+const SDK_VERSION = require('./package.json').devDependencies.firebase;
+const SDK_DIR = path.join(__dirname, 'node_modules', 'firebase');
+const sdkNetworkRequests = [];
+
+async function serveSdkLocally(page) {
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+        if (req.isInterceptResolutionHandled()) return;
+        const url = req.url();
+        if (!url.startsWith(SDK_CDN)) return req.continue();
+        const [version, file, ...rest] = url.slice(SDK_CDN.length).split('?')[0].split('/');
+        const local = path.join(SDK_DIR, file || '');
+        if (version === SDK_VERSION && !rest.length && /^firebase-[a-z-]+-compat\.js$/.test(file) && fs.existsSync(local))
+            return req.respond({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(local) });
+        console.log('Firebase SDK request not served locally: ' + url);
+        if (version === SDK_VERSION) sdkNetworkRequests.push(url);
+        return req.continue();
+    });
 }
 
 // Opens the app. `seed` (optional; a function, script text, or a list of them
@@ -119,6 +148,7 @@ async function openApp(seed, { demo = true, root = ROOT } = {}) {
     try {
         browser = await launch();
         const page = await browser.newPage();
+        await serveSdkLocally(page);
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('dialog', (d) => d.accept());
         for (const s of [].concat(seed || [])) await page.evaluateOnNewDocument(s);
@@ -340,4 +370,4 @@ const iosTapper = async (page) => {
     };
 };
 
-module.exports = { WAIT_MS, launch, launchChrome, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
+module.exports = { sdkNetworkRequests, WAIT_MS, launch, launchChrome, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
