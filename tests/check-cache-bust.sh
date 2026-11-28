@@ -6,7 +6,7 @@
 # CI's lint job, and by hand after changing cache-bust.sh:
 # `bash check-cache-bust.sh`.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 CHECK="$PWD/cache-bust.sh"
 
 WORK=$(mktemp -d) || exit 1

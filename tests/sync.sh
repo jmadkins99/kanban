@@ -7,7 +7,7 @@
 # Run by hand it takes the machine-wide test lock first, like run.sh; all.sh,
 # which already holds it, sets TEST_LOCK_HELD=1.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 . ./proc.sh
 
 WORK=$(mktemp -d)

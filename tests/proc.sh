@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Helpers shared by all.sh and sync.sh (source it; it is not run on its own).
 #
 # kill_tree <pid>: kills a process and everything it started, so a Firebase

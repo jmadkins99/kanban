@@ -4,9 +4,10 @@
 # variable. Then cache-bust.sh: every local ?v= in index.html is the same N,
 # and a change under js/, css/ or extras/ raises it above origin/main's. Fast,
 # no browser. Also that the Firebase SDK version js/sync.js loads is the one
-# package.json pins for the sync tests' local copy. Exits non-zero on any problem.
+# package.json pins for the sync tests' local copy, and shellcheck (warning
+# severity) on the test scripts when it is installed. Exits non-zero on any problem.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 [ -d node_modules ] || npm ci --no-audit --no-fund || exit 1
 
@@ -18,4 +19,11 @@ SDK=0
 if [ -z "$APP_SDK" ] || [ "$APP_SDK" != "$TEST_SDK" ]; then
     echo "FAIL  Firebase SDK version: js/sync.js loads '$APP_SDK', tests/package.json pins '$TEST_SDK'"; SDK=1
 fi
-[ $ESLINT -eq 0 ] && [ $SDK -eq 0 ] && [ $CACHE_BUST -eq 0 ] && echo "PASS  lint"
+# Warning-severity check of every test script (CI always has shellcheck).
+SHELLCHECK=0
+if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck -S warning ./*.sh sync/*.sh || SHELLCHECK=1
+else
+    echo "skip  shellcheck (not on PATH)"
+fi
+[ $ESLINT -eq 0 ] && [ $SDK -eq 0 ] && [ $CACHE_BUST -eq 0 ] && [ $SHELLCHECK -eq 0 ] && echo "PASS  lint"
