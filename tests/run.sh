@@ -583,7 +583,15 @@ for i in "${!NAMES[@]}"; do
     out="$OUT_DIR/$name.log"
     [ "${SERIAL[$i]}" = 1 ] && label="$name (serial)" || label="$name"
     printf "▶ %s ... " "$label"
-    if [ "$code" = "0" ]; then
+    if [ "$code" = "0" ] && grep -q '^FLAKY-MARKER' "$STATE/$key.log"; then
+        # Passed first time, but lib.js's board-shown helper had to reload (it
+        # prints the marker), which would otherwise hide the flake.
+        echo "FLAKY: passed ($t1), but the board-shown helper had to reload"
+        PASSED=$((PASSED + 1))
+        FLAKY_LIST+=("$name  passed first time ($t1), but the board-shown helper had to reload")
+        { echo "RESULT: FLAKY (passed in $t1, but the board-shown helper had to reload)"; cat "$STATE/$key.log"; } > "$out"
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning title=FLAKY test::$name needed a board-shown reload"; fi
+    elif [ "$code" = "0" ]; then
         echo "PASS ($t1)"
         PASSED=$((PASSED + 1))
         PASSED_LIST+=("$name  $t1")
@@ -624,7 +632,7 @@ write_summary() {
         echo "FAILED (${#FAILED_LIST[@]}):"; printf '  %s\n' "${FAILED_LIST[@]}"
     fi
     if [ "${#FLAKY_LIST[@]}" -gt 0 ]; then
-        echo "FLAKY (${#FLAKY_LIST[@]}), passed only on retry, look into these:"; printf '  %s\n' "${FLAKY_LIST[@]}"
+        echo "FLAKY (${#FLAKY_LIST[@]}), passed only on retry or after a board-shown reload, look into these:"; printf '  %s\n' "${FLAKY_LIST[@]}"
     fi
     if [ "${#PASSED_LIST[@]}" -gt 0 ]; then
         echo "PASSED (${#PASSED_LIST[@]}):"; printf '  %s\n' "${PASSED_LIST[@]}"

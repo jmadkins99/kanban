@@ -343,6 +343,17 @@ runner open TEST_CASES_DIR=selftest-open-cases TEST_SLOT_CHROME=1 TEST_JOBS=1 ba
 grep -q "slot Chrome: nothing left behind" "$WORK/out-open/01-open-throws.log" && ok "on a slot Chrome: no context or page left behind" || fail "slot Chrome check did not run"
 grep -q "own Chrome: exited" "$WORK/out-open/01-open-throws.log" && ok "on its own Chrome: the Chrome exited" || fail "own Chrome check did not run"
 
+# ── a board-shown reload is FLAKY ────────────────────────────────────────────
+# selftest-reload-cases/01-reload.js hides the board on its first load only, so
+# the library's board-shown helper really reloads (about 15 s of real wait) and
+# the case passes on its first attempt. The runner must still list it as FLAKY.
+echo "a case that passed only after the board-shown helper reloaded is FLAKY"
+runner reload TEST_CASES_DIR=selftest-reload-cases TEST_SLOT_CHROME=1 TEST_JOBS=1 GITHUB_ACTIONS=true bash run.sh
+[ "$CODE" = 0 ] && ok "the run exits 0" || fail "reload run exit $CODE"
+grep -q "^FLAKY" "$WORK/out-reload/summary.txt" && grep -q "01-reload" "$WORK/out-reload/summary.txt" && ok "summary lists the case as FLAKY although it passed first time" || fail "01-reload not listed as FLAKY"
+has reload "::warning" && ok "CI annotation printed" || fail "no ::warning annotation for the reload"
+grep -q "^RESULT: FLAKY" "$WORK/out-reload/01-reload.log" && ok "the case's file says FLAKY" || fail "01-reload.log does not say FLAKY"
+
 # ── all.sh: lint, then sync alongside the cases, one lock ────────────────────
 # Lint and sync are stubs (TEST_LINT_CMD, TEST_SYNC_CMD); the cases are the
 # made-up ones. The sync stub logs when it starts and ends.
@@ -351,6 +362,20 @@ runner all-ok TEST_CASES="01-pass 03-flaky" TEST_LINT_CMD=true TEST_SYNC_CMD="ec
 [ "$CODE" = 0 ] && [ "$(tail -n 1 "$WORK/all-ok.out")" = "PASS  all" ] && ok "everything passing: exit 0, last line PASS  all" || fail "all-passing run: exit $CODE, last line: $(tail -n 1 "$WORK/all-ok.out")"
 has all-ok "sync-ran" && ok "sync's output is printed" || fail "sync's output missing"
 [ ! -d "$LOCK" ] && ok "the lock is released at the end" || fail "the lock is still held after all.sh"
+
+# A sync stub that prints a reload marker and a setup line: the summary shows
+# FLAKY, and sync.log in the last-run folder holds the stub's whole output.
+cat > "$WORK/marker-sync.sh" <<'EOF2'
+echo "stub sync line one"
+echo "setup: signing in A"
+echo "FLAKY-MARKER: board-shown reload"
+echo "stub sync last line"
+EOF2
+runner all-marker TEST_CASES="01-pass" TEST_LINT_CMD=true TEST_SYNC_CMD="bash $WORK/marker-sync.sh" bash all.sh
+[ "$CODE" = 0 ] && ok "a marker in sync's output does not fail the run" || fail "marker run exit $CODE"
+sed -n '/^FLAKY/,$p' "$WORK/out-all-marker/summary.txt" | grep -q "sync.*signing in A" && ok "summary shows sync's FLAKY line, naming the setup step" || fail "summary lacks sync's FLAKY line"
+has all-marker "FLAKY" && ok "FLAKY is printed" || fail "FLAKY not printed by all.sh"
+[ "$(cat "$WORK/out-all-marker/sync.log" 2>/dev/null)" = "$(bash "$WORK/marker-sync.sh")" ] && ok "sync.log holds the stub's whole output" || fail "sync.log differs from the stub's output"
 
 # Sync really runs alongside a case. Each side waits (up to 10 s) for a file the
 # other writes, so the two exit 0 only if they were running at the same time:

@@ -15,7 +15,8 @@
 # process (run.sh with TEST_HOLD_LOCK=1), and the case batch and sync run with
 # TEST_LOCK_HELD=1 so they do not wait on the lock their own parent holds.
 # Output: sync's output goes to a file and is printed in one piece after the
-# cases, so the two never interleave.
+# cases, so the two never interleave. A copy is kept as sync.log in the
+# last-run folder, and sync's FLAKY lines are added to summary.txt.
 # Stopping (Ctrl+C, TERM): the cases are stopped (run.sh publishes what it has),
 # sync's whole process tree (emulators included) is killed, then the lock is
 # released.
@@ -99,5 +100,16 @@ SYNC_PID=''
 echo
 echo "── sync ──"
 cat "$WORK/sync.log"
+
+# Keep sync's output next to the cases' logs, and put its FLAKY lines (its own
+# or a board-shown reload marker in its output) into the summary.
+OUT_DIR="${TEST_OUT_DIR:-.last-run}"
+if [ -d "$OUT_DIR" ]; then
+    cp "$WORK/sync.log" "$OUT_DIR/sync.log"
+    { grep '^FLAKY  sync:' "$WORK/sync.log"; flaky_lines "$WORK/sync.log"; } > "$WORK/sync-flaky"
+    if [ -s "$WORK/sync-flaky" ]; then
+        { echo "FLAKY in sync ($(wc -l < "$WORK/sync-flaky" | tr -d ' ')), look into these:"; sed 's/^/  /' "$WORK/sync-flaky"; } | tee -a "$OUT_DIR/summary.txt"
+    fi
+fi
 
 if [ -z "$failed" ]; then echo "PASS  all"; else echo "FAIL $failed"; exit 1; fi

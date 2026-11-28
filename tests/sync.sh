@@ -6,6 +6,9 @@
 # scenarios whose name contains <text>, and lists the ones it ran.
 # Run by hand it takes the machine-wide test lock first, like run.sh; all.sh,
 # which already holds it, sets TEST_LOCK_HELD=1.
+# Each FLAKY-MARKER line in sync's output (lib.js's board-shown helper reloaded)
+# becomes a FLAKY line after the PASS or FAIL line, naming the setup step or
+# scenario it happened in, and a GitHub warning under Actions.
 set -u
 cd "$(dirname "$0")" || exit 1
 . ./proc.sh
@@ -42,7 +45,10 @@ if wait "$EMU_PID"; then
     EMU_PID=''
     echo "PASS  $name"
     [ -z "${SYNC_ONLY:-}" ] || grep '^scenario: ' "$log" | sed 's/^/      /'
+    flaky_lines "$log" warn
 else
     EMU_PID=''
-    echo "FAIL  $name"; sed 's/^/      /' "$log"; exit 1
+    echo "FAIL  $name"; sed 's/^/      /' "$log"
+    flaky_lines "$log" warn
+    exit 1
 fi

@@ -93,15 +93,18 @@ async function launch() {
 // Waits for the board after a page load. Under heavy load (sync's emulators
 // and three case Chromes at once) a load was seen to finish without the board
 // ever showing, so a sync setup step died after Puppeteer's 30 s default. The
-// cause was not found (the cases' scripts are local; a dropped request is the
+// cause was not found (the app's scripts are local; a dropped request is the
 // likeliest; the sync pages also load the Firebase SDK, which the page opener
-// serves from the local copy, see serveSdkLocally), and waiting longer cannot help a script that never arrived, so:
-// wait 15 s, then reload once and give the board 30 s more.
+// serves from the local copy, see serveSdkLocally), and waiting longer cannot
+// help a script that never arrived, so: wait 15 s, then reload once and give
+// the board 30 s more. The reload prints a FLAKY-MARKER line, which the case
+// runner and sync.sh report as FLAKY, so it never hides a flake.
 async function boardShown(page) {
     try {
         await page.waitForSelector('.wrap .board', { timeout: 15000 });
     } catch (e) {
         if (e.name !== 'TimeoutError') throw e;
+        console.log('FLAKY-MARKER: board-shown reload, the board did not appear within 15 s');
         await page.reload({ waitUntil: 'load' });
         await page.waitForSelector('.wrap .board', { timeout: 30000 });
     }
