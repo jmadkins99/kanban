@@ -7,7 +7,7 @@
 # wrong. Exits non-zero on RED. Needs Java 21+.
 set -u
 [ $# = 1 ] || { echo "usage: bash sync/skew.sh <commit>"; exit 2; }
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 [ -d node_modules ] || npm ci --no-audit --no-fund || exit 1
 

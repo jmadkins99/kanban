@@ -22,7 +22,7 @@
 # TEST_LINT_CMD and TEST_SYNC_CMD replace the lint and sync commands
 # (check-runner.sh only).
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 . ./proc.sh
 
 LINT_CMD="${TEST_LINT_CMD:-bash lint.sh}"

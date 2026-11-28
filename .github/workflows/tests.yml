@@ -41,6 +41,11 @@ jobs:
       - name: Lint (tests/lint.sh, the same command as locally)
         working-directory: tests
         run: bash lint.sh
+      # The runner's preinstalled shellcheck (no download). lint.sh runs it
+      # too when it is on the PATH; this step makes a missing one fail in CI.
+      - name: shellcheck on the test scripts (warning severity)
+        working-directory: tests
+        run: shellcheck -S warning ./*.sh sync/*.sh
       - name: The ?v= check's self-test (tests/check-cache-bust.sh)
         working-directory: tests
         run: bash check-cache-bust.sh
