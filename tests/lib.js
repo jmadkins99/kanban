@@ -115,12 +115,15 @@ async function boardShown(page) {
 // they match), so a slow CDN can't hold back a page's load event. A request
 // the local copy can't answer (another version or file, e.g. from an older
 // commit under the skew test) goes to the network, with one line saying so.
-// sdkNetworkRequests lists the pinned version's requests that did: sync fails
+// pinnedSdkFallbacks lists the pinned version's requests that did: sync fails
 // on any.
 const SDK_CDN = 'https://www.gstatic.com/firebasejs/';
 const SDK_VERSION = require('./package.json').devDependencies.firebase;
 const SDK_DIR = path.join(__dirname, 'node_modules', 'firebase');
-const sdkNetworkRequests = [];
+// The bytes come from node_modules, so serve only the version installed there
+// (a stale install after a pin bump then fails sync's network check).
+const SDK_INSTALLED = require('firebase/package.json').version;
+const pinnedSdkFallbacks = [];
 
 async function serveSdkLocally(page) {
     await page.setRequestInterception(true);
@@ -130,10 +133,10 @@ async function serveSdkLocally(page) {
         if (!url.startsWith(SDK_CDN)) return req.continue();
         const [version, file, ...rest] = url.slice(SDK_CDN.length).split('?')[0].split('/');
         const local = path.join(SDK_DIR, file || '');
-        if (version === SDK_VERSION && !rest.length && /^firebase-[a-z-]+-compat\.js$/.test(file) && fs.existsSync(local))
+        if (version === SDK_INSTALLED && !rest.length && /^firebase-[a-z-]+-compat\.js$/.test(file) && fs.existsSync(local))
             return req.respond({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(local) });
         console.log('Firebase SDK request not served locally: ' + url);
-        if (version === SDK_VERSION) sdkNetworkRequests.push(url);
+        if (version === SDK_VERSION) pinnedSdkFallbacks.push(url);
         return req.continue();
     });
 }
@@ -373,4 +376,4 @@ const iosTapper = async (page) => {
     };
 };
 
-module.exports = { sdkNetworkRequests, WAIT_MS, launch, launchChrome, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
+module.exports = { pinnedSdkFallbacks, WAIT_MS, launch, launchChrome, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
