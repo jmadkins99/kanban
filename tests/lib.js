@@ -114,11 +114,11 @@ async function boardShown(page) {
 // another folder, such as a worktree of an older commit (sync/skew.js).
 async function openApp(seed, { demo = true, root = ROOT } = {}) {
     const server = await serve(root);
+    const errors = [];
     let browser;
     try {
         browser = await launch();
         const page = await browser.newPage();
-        const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('dialog', (d) => d.accept());
         for (const s of [].concat(seed || [])) await page.evaluateOnNewDocument(s);
@@ -146,7 +146,9 @@ async function openApp(seed, { demo = true, root = ROOT } = {}) {
             },
         };
     } catch (e) {
-        // A failed open must not leak the Chrome it launched.
+        // A failed open must not leak the Chrome it launched. The page's own
+        // errors (a script that threw before the board showed) say why.
+        if (errors.length) e.message += '\npage errors:\n  ' + errors.join('\n  ');
         if (browser) await browser.close().catch(() => {});
         server.close();
         throw e;
