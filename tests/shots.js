@@ -1,7 +1,8 @@
 // Screenshots for the screenshot check (AGENTS.md): a board, in each theme,
-// at desktop size (1280x800, the whole board) and at phone size (390x844,
-// one shot per List with that List scrolled into view, since a phone shows
-// one List per screen). Device scale factor 2.
+// at desktop size (1280x800) and at phone size (390x844, one shot per List
+// with that List scrolled into view, since a phone shows one List per
+// screen). Each shot is the screen as that device shows it, not the page
+// below the fold. Device scale factor 2.
 //
 //   node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--themes dark,light]
 //
@@ -52,11 +53,10 @@ function parseArgs(argv) {
     if (args.clock) seeds.unshift(fakeClock(args.clock, { freeze: true }));
     const app = await openApp(seeds, { demo: false });
     const { page } = app;
-    const failOnErrors = () => {
-        if (app.errors.length) throw new Error('page error:\n  ' + app.errors.join('\n  '));
-    };
+    const pageErrors = () => app.errors.length ? 'page error:\n  ' + app.errors.join('\n  ') : '';
+    const failOnErrors = () => { if (pageErrors()) throw new Error(pageErrors()); };
     // The app has only the dark theme; light is the page without its class.
-    const ready = async (theme) => {
+    const showTheme = async (theme) => {
         await page.evaluate((dark) => document.documentElement.classList.toggle('theme-dark', dark), theme == 'dark');
         await page.evaluate(() => document.fonts.ready);
         await sleep(100);
@@ -65,7 +65,7 @@ function parseArgs(argv) {
     const shoot = async (name) => {
         failOnErrors();
         const file = path.join(args.out, name + '.png');
-        await page.screenshot({ path: file, fullPage: true });
+        await page.screenshot({ path: file });
         console.log(file);
     };
 
@@ -73,9 +73,9 @@ function parseArgs(argv) {
         for (const [size, viewport] of Object.entries(SIZES)) {
             // A change of isMobile reloads the page, so the theme is set after.
             await page.setViewport(viewport);
-            await page.waitForSelector('.wrap .board .list');
+            await page.waitForSelector('.wrap .board');
             for (const theme of args.themes) {
-                await ready(theme);
+                await showTheme(theme);
                 if (size == 'desktop') { await shoot(`${size}-${theme}`); continue; }
                 for (const n of lists) {
                     const shown = await page.evaluate((i) => {
@@ -92,6 +92,10 @@ function parseArgs(argv) {
             }
         }
         failOnErrors();
+    } catch (e) {
+        // A wait that timed out because the page broke says so.
+        if (pageErrors() && !e.message.includes(pageErrors())) e.message += '\n' + pageErrors();
+        throw e;
     } finally {
         await app.close();
     }
