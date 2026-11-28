@@ -1,0 +1,74 @@
+# Running kanban's tests
+
+Run everything from this folder (`cd tests`). `npm ci` runs by itself when `node_modules` is missing. CI is the gate: its required `test` job joins lint, the E2E cases in 4 shards, sync and the runner self-test.
+
+## The E2E cases: `run.sh`
+
+`bash run.sh <pattern>` runs the cases in `cases/` whose name contains the pattern; a pattern that matches nothing is an error. With no pattern it runs every case. The header comment of `run.sh` explains why running the cases in parallel is safe (one Chrome per slot, one browser context per case), so it is not repeated here. The last line of the output is the verdict: `PASS` or `FAIL  cases: a.js b.js`.
+
+Environment variables:
+
+- `TEST_JOBS=n` sets the number of parallel slots (default 4). Use `TEST_JOBS=1` for a failure that looks timing-dependent.
+- `TEST_CASES="a b"` selects exact case names. An empty or unknown list is an error.
+- `TEST_SHARD=i/n` runs every n-th case starting at the i-th. CI uses `TEST_SHARD=1/4` to `4/4`.
+
+A case that depends on real elapsed time, and so can't use the fake clock, carries `// @serial: <reason>` on one of its first lines. The runner runs those alone after the parallel batch (and, in `all.sh`, after sync has finished).
+
+A case run by hand with `node cases/x.js` launches its own Chrome.
+
+### Reading a run
+
+After a failure, read `tests/.last-run/` instead of rerunning, and never pipe a run through `tail` or `head`, because the files hold everything. `summary.txt` is the text the run ended with, and there is one `<case>.log` per case (the first attempt, then the retry if there was one). A full run (`all.sh`) also keeps sync's output as `sync.log` there.
+
+A case that failed once and passed on its retry is reported as FLAKY. So is a case that passed first time but whose output has a `FLAKY-MARKER:` line: the board-shown helper in `lib.js` prints it when the board did not appear within 15 s and it had to reload the page. Look into every FLAKY report, because the reload would otherwise hide a lost script or a slow page. Under GitHub Actions each FLAKY case also becomes a warning annotation.
+
+### The machine-wide lock
+
+Only one suite runs at a time on this machine. `run.sh`, `sync.sh` and `all.sh` take a lock directory named `machine-test-run.lock` in the user's temp folder, shared with gym-tracker. A second run prints who holds the lock and waits. The convention is documented in `run.sh`.
+
+### The runner's twin
+
+gym-tracker's `tests/run.sh` is the twin of this runner (this one was copied from it, and the lock section must stay identical). A fix to either one should be checked against the other.
+
+## `check-runner.sh`: the runner's self-test
+
+`bash check-runner.sh` runs `run.sh` against the made-up cases in the `selftest-*` folders and checks the exit codes, the printed summary and the last-run files. It never touches the real `.last-run/` or the real lock. CI runs it as `runner-selftest`. Run it after changing `run.sh`, `all.sh`, `proc.sh`, `slot-chrome.js` or `launch()` in `lib.js`.
+
+## `lint.sh`
+
+`bash lint.sh` is fast and needs no browser. It runs:
+
+- ESLint on `index.html`, `js/` and `tests/`: a name that nothing defines (for example a caller of a deleted function) and, in `tests/`, an unused import or variable.
+- `cache-bust.sh`: every local `?v=` in `index.html` is the same N, and a change under `js/`, `css/` or `extras/` raises it above `origin/main`'s. Its self-test is `check-cache-bust.sh`.
+- A check that the Firebase SDK version `js/sync.js` loads is the version `package.json` pins (see below).
+- shellcheck at warning severity on `./*.sh` and `sync/*.sh`. CI always runs it. Locally, if `shellcheck` is not on the PATH, lint prints `skip  shellcheck (not on PATH)` and still passes, so install shellcheck to get the same check as CI.
+
+## Cloud sync: `sync.sh`
+
+`bash sync.sh` runs `sync/sync.js` inside `firebase emulators:exec` (auth and Firestore emulators with this repo's `firestore.rules`) and needs Java 21+. It prints `PASS` or `FAIL` and, on failure, the emulators' log (kept in `tests/sync-emulators.log`).
+
+`SYNC_ONLY=<text> bash sync.sh` runs sync's shared setup (sign-ins, first upload, History import) plus only the scenarios whose name contains `<text>`, each from its own fresh board, and lists the ones it ran. The setup prints a `setup:` line before each step and each scenario prints a `scenario:` line, so a log says where it was.
+
+Each `FLAKY-MARKER:` line in sync's output becomes a `FLAKY  sync: board-shown reload in <setup step or scenario>` line after the verdict. In `all.sh`, sync's output is printed after the cases, saved as `.last-run/sync.log`, and its FLAKY lines are added to `summary.txt`.
+
+### The local Firebase SDK copy
+
+The sync pages load the Firebase SDK from Google's CDN. To keep a slow CDN from holding back a page's load event, `lib.js` answers requests for the pinned version's compat builds from the `firebase` npm package in `node_modules`. The version is pinned in `package.json` and `lint.sh` fails if it differs from the one `js/sync.js` loads, so bump the two together. A request the local copy can't answer (another version or file, such as one from an older commit under the skew test) goes to the network and prints `Firebase SDK request not served locally: <url>`. `sync.js` fails if a request for the pinned version reached the network.
+
+## `sync/skew.sh <commit>`: version skew
+
+`bash sync/skew.sh <commit>` runs a phone on this checkout against a tab still on `<commit>` (an older version) and checks that they don't trade the board back and forth. Use it for a sync change that a device on an older version might undo (#90). It makes a worktree of `<commit>` outside the repo, prints only `GREEN  skew <commit>` or `RED  skew <commit>` with what went wrong, and needs Java 21+.
+
+## `all.sh`: the whole suite
+
+`bash all.sh` is what CI runs, in one go. It runs lint first, then the parallel cases and sync at the same time (sync takes one of the `TEST_JOBS` slots), then the serial cases. With `TEST_JOBS=1` sync runs first and then the cases, one after the other. Its last line is the verdict, `PASS  all` or `FAIL  <suites>`, such as `FAIL  run: a.js sync`. It takes about 3 minutes, so run it only when a change reaches every case. The header comment of `all.sh` has the details.
+
+## `emulators.sh`: sign-in by hand
+
+`bash emulators.sh` starts the Firebase emulators for trying sign-in and sync on localhost without touching the real project. Then run `localStorage.setItem('nullboard.firebaseDev', 'true')` in the page's console and reload. Stopping it in the background with TaskStop can leave node and java processes on ports 9099 (auth) and 8080 (Firestore): check their command lines, then kill them by PID.
+
+Port 8003 is kanban's dev server. gym-tracker uses 8000 and public-gym-app 8001.
+
+## TDD seams
+
+The seams are agreed in advance: a rule's row in its module's table (for example `cases/due-date-rules.js`), E2E wiring checks only, and the runner self-test for the runner. See the Tests sections of `CODING_STANDARDS.md`.
