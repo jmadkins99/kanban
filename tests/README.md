@@ -18,7 +18,7 @@ A case run by hand with `node cases/x.js` launches its own Chrome.
 
 ### Reading a run
 
-After a failure, read `tests/.last-run/` instead of rerunning, and never pipe a run through `tail` or `head`, because the files hold everything. `summary.txt` is the text the run ended with, and there is one `<case>.log` per case (the first attempt, then the retry if there was one). A full run (`all.sh`) also keeps sync's output as `sync.log` there.
+After a failure, read `tests/.last-run/` instead of rerunning, and never pipe a run through `tail` or `head`, because the files hold everything. `summary.txt` is the text the run ended with, and there is one `<case>.log` per case (the first attempt, then the retry if there was one). A full run (`all.sh`) also keeps sync's output as `sync.log` there: on a pass that is only sync's verdict line, the scenario list (with `SYNC_ONLY`) and any FLAKY lines, and on a failure its full output, emulator log included.
 
 A case that failed once and passed on its retry is reported as FLAKY. So is a case that passed first time but whose output has a `FLAKY-MARKER:` line: the board-shown helper in `lib.js` prints it when the board did not appear within 15 s and it had to reload the page. Look into every FLAKY report, because the reload would otherwise hide a lost script or a slow page. Under GitHub Actions each FLAKY case also becomes a warning annotation.
 
@@ -41,7 +41,7 @@ gym-tracker's `tests/run.sh` is the twin of this runner (this one was copied fro
 - ESLint on `index.html`, `js/` and `tests/`: a name that nothing defines (for example a caller of a deleted function) and, in `tests/`, an unused import or variable.
 - `cache-bust.sh`: every local `?v=` in `index.html` is the same N, and a change under `js/`, `css/` or `extras/` raises it above `origin/main`'s. Its self-test is `check-cache-bust.sh`.
 - A check that the Firebase SDK version `js/sync.js` loads is the version `package.json` pins (see below).
-- shellcheck at warning severity on `./*.sh` and `sync/*.sh`. CI always runs it. Locally, if `shellcheck` is not on the PATH, lint prints `skip  shellcheck (not on PATH)` and still passes, so install shellcheck to get the same check as CI.
+- shellcheck at warning severity on every `*.sh` under `tests/`, subfolders included (not `node_modules`). Locally, if `shellcheck` is not on the PATH, lint prints `skip  shellcheck (not on PATH)` and still passes, so install shellcheck to get the same check as CI. CI has a step that only asserts shellcheck is installed (`shellcheck --version`), and `lint.sh` does the one scan, so a missing shellcheck fails CI.
 
 ## Cloud sync: `sync.sh`
 
@@ -53,7 +53,7 @@ Each `FLAKY-MARKER:` line in sync's output becomes a `FLAKY  sync: board-shown r
 
 ### The local Firebase SDK copy
 
-The sync pages load the Firebase SDK from Google's CDN. To keep a slow CDN from holding back a page's load event, `lib.js` answers requests for the pinned version's compat builds from the `firebase` npm package in `node_modules`. The version is pinned in `package.json` and `lint.sh` fails if it differs from the one `js/sync.js` loads, so bump the two together. A request the local copy can't answer (another version or file, such as one from an older commit under the skew test) goes to the network and prints `Firebase SDK request not served locally: <url>`. `sync.js` fails if a request for the pinned version reached the network.
+The sync pages load the Firebase SDK from Google's CDN. To keep a slow CDN from holding back a page's load event, `lib.js` answers requests for the pinned version's compat builds from the `firebase` npm package in `node_modules`, but only when the installed package's version equals the requested one (a stale `node_modules` after a pin bump is not served). The version is pinned in `package.json` and `lint.sh` fails if it differs from the one `js/sync.js` loads, so bump the two together. A request the local copy can't answer (another version or file, such as one from an older commit under the skew test) goes to the network and prints `Firebase SDK request not served locally: <url>`. `sync.js` fails if a request for the pinned version reached the network.
 
 ## `sync/skew.sh <commit>`: version skew
 
@@ -61,7 +61,7 @@ The sync pages load the Firebase SDK from Google's CDN. To keep a slow CDN from 
 
 ## `all.sh`: the whole suite
 
-`bash all.sh` is what CI runs, in one go. It runs lint first, then the parallel cases and sync at the same time (sync takes one of the `TEST_JOBS` slots), then the serial cases. With `TEST_JOBS=1` sync runs first and then the cases, one after the other. Its last line is the verdict, `PASS  all` or `FAIL  <suites>`, such as `FAIL  run: a.js sync`. It takes about 3 minutes, so run it only when a change reaches every case. The header comment of `all.sh` has the details.
+`bash all.sh` runs everything locally in one go. CI does not run it: it runs lint, the cases in 4 shards, sync and the runner self-test as separate jobs (see `.github/workflows/tests.yml`). It runs lint first, then the parallel cases and sync at the same time (sync takes one of the `TEST_JOBS` slots), then the serial cases. With `TEST_JOBS=1` sync runs first and then the cases, one after the other. Its last line is the verdict, `PASS  all` or `FAIL  <suites>`, such as `FAIL  run: a.js sync`. It takes about 3 minutes, so run it only when a change reaches every case. The header comment of `all.sh` has the details.
 
 ## `emulators.sh`: sign-in by hand
 

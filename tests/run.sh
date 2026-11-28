@@ -583,7 +583,7 @@ for i in "${!NAMES[@]}"; do
     out="$OUT_DIR/$name.log"
     [ "${SERIAL[$i]}" = 1 ] && label="$name (serial)" || label="$name"
     printf "▶ %s ... " "$label"
-    if [ "$code" = "0" ] && grep -q '^FLAKY-MARKER' "$STATE/$key.log"; then
+    if [ "$code" = "0" ] && grep -q '^FLAKY-MARKER:' "$STATE/$key.log"; then
         # Passed first time, but lib.js's board-shown helper had to reload (it
         # prints the marker), which would otherwise hide the flake.
         echo "FLAKY: passed ($t1), but the board-shown helper had to reload"

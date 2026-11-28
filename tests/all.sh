@@ -106,9 +106,14 @@ cat "$WORK/sync.log"
 OUT_DIR="${TEST_OUT_DIR:-.last-run}"
 if [ -d "$OUT_DIR" ]; then
     cp "$WORK/sync.log" "$OUT_DIR/sync.log"
-    { grep '^FLAKY  sync:' "$WORK/sync.log"; flaky_lines "$WORK/sync.log"; } > "$WORK/sync-flaky"
+    # The FLAKY lines sync.sh printed itself are already on the terminal (in
+    # sync.log above); only the ones made here from a raw marker are new there.
+    grep '^FLAKY  sync:' "$WORK/sync.log" > "$WORK/sync-flaky-printed"
+    flaky_lines "$WORK/sync.log" > "$WORK/sync-flaky-new"
+    cat "$WORK/sync-flaky-printed" "$WORK/sync-flaky-new" > "$WORK/sync-flaky"
     if [ -s "$WORK/sync-flaky" ]; then
-        { echo "FLAKY in sync ($(wc -l < "$WORK/sync-flaky" | tr -d ' ')), look into these:"; sed 's/^/  /' "$WORK/sync-flaky"; } | tee -a "$OUT_DIR/summary.txt"
+        { echo "FLAKY in sync ($(wc -l < "$WORK/sync-flaky" | tr -d ' ')), look into these:"; sed 's/^/  /' "$WORK/sync-flaky"; } >> "$OUT_DIR/summary.txt"
+        if [ -s "$WORK/sync-flaky-new" ]; then cat "$WORK/sync-flaky-new"; fi
     fi
 fi
 

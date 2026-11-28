@@ -19,10 +19,11 @@ SDK=0
 if [ -z "$APP_SDK" ] || [ "$APP_SDK" != "$TEST_SDK" ]; then
     echo "FAIL  Firebase SDK version: js/sync.js loads '$APP_SDK', tests/package.json pins '$TEST_SDK'"; SDK=1
 fi
-# Warning-severity check of every test script (CI always has shellcheck).
+# Warning-severity check of every test script, in all subfolders (CI asserts
+# that it is installed, then this is its one scan).
 SHELLCHECK=0
 if command -v shellcheck >/dev/null 2>&1; then
-    shellcheck -S warning ./*.sh sync/*.sh || SHELLCHECK=1
+    find . -name node_modules -prune -o -name '*.sh' -print0 | xargs -0 shellcheck -S warning || SHELLCHECK=1
 else
     echo "skip  shellcheck (not on PATH)"
 fi
