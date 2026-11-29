@@ -1,12 +1,13 @@
-// Cards that share a Group name sit together, where the highest-ranked of
-// them would sit (docs/adr/0004). The order is the Group module's (its rules
-// are in group-rules.js); this checks only that the page draws it, keeps it
-// across a reload, and regroups at once on a rename, a move and an undo. Each
+// Cards that share a Group name and a Priority sit together, where the
+// highest-ranked of them would sit (docs/adr/0004). The order is the Group
+// module's (its rules are in group-rules.js); this checks only that the page
+// draws it, keeps it across a reload, and regroups at once on a rename, a
+// Priority change, a move and an undo. Each
 // Card also carries its place in its Group as a class (group-first,
 // group-middle, group-last), which draws the Group's outline; the look itself
 // is checked by screenshots.
 const assert = require('assert');
-const { openApp, settle, moveCard, sleep, seedBoard, fakeClock, clickAway, editCard } = require('../lib');
+const { openApp, settle, moveCard, sleep, seedBoard, fakeClock, clickAway, editCard, setPriority } = require('../lib');
 
 const LISTS = [
     { title: 'Backlog', notes: [] },
@@ -47,6 +48,15 @@ const LISTS = [
         await app.reload();
         assert.deepStrictEqual(await todo(), ['k: a', 'k: b', 'x', 'j: c', 'y'], 'same after a reload');
         assert.deepStrictEqual(await places(), ['', 'fl---', '---', ''], 'and so do the places');
+
+        // A new Priority saved in the Card editor takes a Card out of its
+        // Group at once, and undo puts it back.
+        await setPriority(page, '.wrap .board .list:nth-child(2) .card:nth-child(2)', 'Low');
+        assert.deepStrictEqual(await todo(), ['k: a', 'x', 'j: c', 'y', 'k: b'], 'k: b leaves the Medium k Group for the Low Cards');
+        assert.deepStrictEqual((await places())[1], '-----', 'and k: a, left alone, has no place');
+        await undo();
+        assert.deepStrictEqual(await todo(), ['k: a', 'k: b', 'x', 'j: c', 'y'], 'undo puts k: b back in its Group');
+        assert.deepStrictEqual((await places())[1], 'fl---', 'places and all');
 
         // A new Name saved in the Card editor regroups at once.
         await editCard(page, '.wrap .board .list:nth-child(2) .card:nth-child(3)');
