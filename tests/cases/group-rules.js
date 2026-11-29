@@ -35,7 +35,7 @@ const ROWS = [
     ['Group names match in any case', 'arrange', [
         card('Kanban: a', 'medium', 1), card('x', 'medium', 2), card('kanban: b', 'medium', 3),
     ], 'todo', AT_10, [['Kanban: a', 'first'], ['kanban: b', 'last'], ['x', '-']]],
-    ['one Group name makes one Group per Priority, each at its top Card\'s place', 'arrange', [
+    ['Cards with one Group name but different Priorities group apart, each Group at its top Card\'s place', 'arrange', [
         card('k: low old', 'low', 1), card('k: medium', 'medium', 2), card('low', 'low', 3),
         card('k: critical', 'critical', 4), card('critical', 'critical', 5), card('k: critical 2', 'critical', 6),
         card('k: low new', 'low', 7), card('medium', 'medium', 8),
@@ -65,7 +65,7 @@ const ROWS = [
         ['Feb 28', '-'], ['Mar 1', '-'], ['k: Mar 6', 'first'], ['k: Mar 9', 'middle'], ['k: undated', 'last'],
         ['Mar 7', '-'], ['k: Mar 8', '-'],
     ]],
-    ['Josh\'s Backlog: a Low Card leaves its Critical namesakes for the Low Cards', 'arrange', [
+    ['Josh\'s Backlog: a Low Card sharing a Critical Group\'s Group name sorts among the Low Cards', 'arrange', [
         card('gym-tracker: update app', 'critical', 1, { due: '2028-03-01' }),
         card('gym-tracker: goal reps', 'critical', 2, { due: '2028-03-01' }),
         card('gym-tracker: weight tracker', 'low', 3),
@@ -82,8 +82,12 @@ const ROWS = [
         ['clean bathroom', '-'], ['clean closet', '-'],
     ]],
     ['Done never groups, and keeps Arrival order', 'arrange', [
-        card('k: a', 'critical', 1), card('x', 'low', 2), card('k: b', 'low', 3),
+        card('k: a', 'low', 1), card('x', 'low', 2), card('k: b', 'low', 3),
     ], 'done', AT_10, [['k: a', '-'], ['x', '-'], ['k: b', '-']]],
+    ['two Groups with one Group name next to each other stay separate', 'arrange', [
+        card('k: low 1', 'low', 1), card('k: critical 1', 'critical', 2),
+        card('k: low 2', 'low', 3), card('k: critical 2', 'critical', 4),
+    ], 'wip', AT_10, [['k: critical 1', 'first'], ['k: critical 2', 'last'], ['k: low 1', 'first'], ['k: low 2', 'last']]],
     ['two Groups next to each other stay separate', 'arrange', [
         card('a: 1', 'medium', 1), card('b: 1', 'medium', 2), card('a: 2', 'medium', 3), card('b: 2', 'medium', 4),
     ], 'wip', AT_10, [['a: 1', 'first'], ['a: 2', 'last'], ['b: 1', 'first'], ['b: 2', 'last']]],

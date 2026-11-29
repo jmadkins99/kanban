@@ -32,8 +32,8 @@
     // A Group's key is its Priority and Group name. Priority has no space in
     // it, so the first space ends it and no two keys can run together.
     var keys = sorted.map(function (c) {
-      var name = role == 'done' ? null : nameOf(c.text);
-      return name == null ? null : Priority.of(c) + ' ' + name;
+      var groupName = role == 'done' ? null : nameOf(c.text);
+      return groupName == null ? null : Priority.of(c) + ' ' + groupName;
     });
     // Keyed by Group, so no inherited key ("constructor") can match one.
     var count = Object.create(null), placed = Object.create(null);
