@@ -1,0 +1,105 @@
+# Kanban
+
+A personal kanban board, built on Nullboard, for moving one person's work from
+Backlog to Done, one day at a time.
+
+## Language
+
+### The board
+
+**Card**:
+One piece of work on the board, with its name and a Priority.
+_Avoid_: Note, ticket
+
+**Name**:
+What a Card says: the piece of work, in a line. A Card shows at most two
+lines of it; the Card editor shows it whole.
+_Avoid_: Text, title
+
+**Group name**:
+The part of a Name before its first colon and space, as in "kanban" for
+"kanban: group cards", in any case. A Name without one has no Group name.
+_Avoid_: Prefix, project, tag
+
+**Group**:
+Two or more Cards in the same List, other than Done, that share a Group
+name and a Priority. Cards with one Group name but different Priorities
+make separate Groups. They sit together, where the highest-ranked of them would sit, in
+their List's usual order, outlined as one.
+_Avoid_: Cluster, stack, project
+
+**List**:
+A column of Cards. Four Lists have special meaning by name: Backlog, To-Do,
+WIP and Done.
+_Avoid_: Column, lane
+
+**Card editor**:
+The big window where a Card is named, given a Priority (and a Schedule,
+when Recurring) or deleted, on any screen; Cards never edit in place.
+Enter, Tab (wherever the focus is in it), Esc, a click or tap outside it, or
+Back saves and closes it.
+_Avoid_: Popup, modal, dialog
+
+**Play deck**:
+The WIP List shown full screen one Card at a time, in the List's usual
+order, swiped through so its work is taken one piece at a time. It opens
+from the play button beside the WIP List's title and closes by itself when
+WIP empties.
+_Avoid_: Focus, play mode, swipe view
+
+**Arrival**:
+The moment a Card entered the List it's in now. It decides the Card's place
+among Cards of the same Priority.
+
+### Priority
+
+**Priority**:
+How a Card ranks in its List. Every Card has exactly one: Recurring,
+Critical, Medium or Low (Low by default).
+_Avoid_: Severity, label
+
+**Recurring**:
+The Priority of a Card that comes back on a schedule. It ranks above all
+others.
+
+**Schedule**:
+When a Recurring Card comes back: every N days, weeks or months from a start
+date, tied to the calendar rather than to when the Card was finished.
+_Avoid_: Recurrence, interval
+
+**Due date**:
+The day a Card waiting in Backlog moves on to To-Do. A Recurring Card's is
+its next Schedule date; a Critical Card may be given one, once, to wait for a
+day still to come. It's shown on the Card while the Card waits in Backlog: a
+Recurring Card's in purple, a Critical Card's in red. From 28 days out it's
+only a faint outline, filling in and growing stronger a little each day until
+it's full 3 days before. A Critical Card loses its Due date if it leaves
+Backlog early or stops being Critical.
+
+**Late**:
+A Recurring Card that wasn't in Done by the end of its Due date. It's still
+Recurring; Late is its state, not a Priority anyone picks.
+_Avoid_: Critical Late, overdue
+
+**Critical**:
+The Priority of a Card that needs to get into WIP as soon as possible.
+_Avoid_: Highest, urgent
+
+### Timers
+
+**WIP timer**:
+How long a Card has been in WIP this visit.
+
+**Critical timer**:
+How long a Critical Card has been waiting to get into WIP, or how long a
+Late Card has been late, shown in red. A Critical Card with a Due date has
+none until that day begins, and then counts from its start.
+_Avoid_: Urgency timer
+
+### Progress
+
+**XP**:
+What a Card earns when it enters Done: 5,000 for a Recurring Card (Late or
+not), 2,500 for any other. It's fixed at that moment, so changing the Card's
+Priority afterwards doesn't change it, and time in WIP earns nothing.
+_Avoid_: Points, score
