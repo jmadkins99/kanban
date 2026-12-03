@@ -59,8 +59,9 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
         await setPriority(card(0, 0), 'Recurring');
         const isLate = await page.evaluate((text) => {
             const $c = $('.wrap .board .list').eq(0).find('.card').filter((_, c) => getText($(c).find('.text')) == text);
-            const m = cardMeta($c), y = new Date(Date.now() - 2 * 86400000);
-            m.due = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+            const m = cardMeta($c), twoDaysAgo = new Date();
+            twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+            m.due = dayKey(twoDaysAgo);
             saveBoard();
             tickTimers();
             return $c.hasClass('late');
@@ -86,9 +87,9 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
         want += 2500 + 2500;
 
         // Changing a Priority in Done doesn't change what the Card earned.
-        await setPriority(card(2, await indexOf(2, low)), 'Critical');
-        assert.strictEqual(await page.evaluate((t) => NB.board.lists[2].notes.find((n) => n.text == t).priority, low), 'critical');
-        assert.strictEqual((await inDone(low)).xp, 2500, 'a Low Card made Critical in Done keeps its 2500');
+        await setPriority(card(2, await indexOf(2, low)), 'Recurring');
+        assert.strictEqual(await page.evaluate((t) => NB.board.lists[2].notes.find((n) => n.text == t).priority, low), 'recurring');
+        assert.strictEqual((await inDone(low)).xp, 2500, 'a Low Card made Recurring in Done keeps its 2500');
         assert.strictEqual(await total(), want);
 
         // XP a Card earned under the old rule, and the bank, load unchanged.

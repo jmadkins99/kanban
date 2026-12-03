@@ -88,6 +88,7 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
         await page.keyboard.up('Shift');
         await sleep(100);
         assert.strictEqual(await editorOpen(), true, 'Shift+Tab keeps the editor open');
+        assert.strictEqual(await page.evaluate(() => $(document.activeElement).is('.edit')), false, 'and moves the focus off the name');
         await clickAway(page);
         await settle(page);
 
