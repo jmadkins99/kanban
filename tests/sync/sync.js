@@ -384,6 +384,58 @@ scenario('another sort', async () => {
     }
 });
 
+scenario('own echo, keys reordered', async () => {
+    await freshBoard();
+    // The live server hands back a map's keys in its own order, not the
+    // order they were written in (the emulator keeps the written order), so
+    // A's snapshots here reverse them. A Card's Schedule is such a map. A's
+    // own write coming back with its Schedule's keys in another order is
+    // still A's own board: no redraw, which would throw the List scroll
+    // back to Backlog and close an open Card menu after every edit.
+    await a.page.evaluate(() => {
+        const P = firebase.firestore.DocumentSnapshot.prototype;
+        window.realData = P.data;
+        const reverseMapKeys = (x) => Array.isArray(x) ? x.map(reverseMapKeys)
+            : x && typeof x == 'object' && x.constructor == Object ? Object.fromEntries(Object.keys(x).reverse().map((k) => [k, reverseMapKeys(x[k])])) : x;
+        // The Schedule's key order in each rev A is handed.
+        window.scheduleKeys = {};
+        P.data = function () {
+            const d = reverseMapKeys(window.realData.apply(this, arguments));
+            const s = d && d.lists && d.lists[0].notes[0] && d.lists[0].notes[0].schedule;
+            if (s) window.scheduleKeys[d.rev] = Object.keys(s);
+            return d;
+        };
+        NB.board.lists[0].notes[0].schedule = Schedule.make(1, 'weeks');
+        showBoard(true); saveBoard();
+    });
+    try {
+        await new Promise((r) => setTimeout(r, 3000)); // the Schedule's push and its echo settle
+        await a.page.evaluate(() => {
+            window.redraws = 0;
+            window.realShow = window.showBoard;
+            window.showBoard = function () { window.redraws++; return window.realShow.apply(this, arguments); };
+        });
+        const moved = await a.page.evaluate(() => NB.board.lists[1].notes[0].text);
+        const written = await a.page.evaluate(() => Object.keys(NB.board.lists[0].notes[0].schedule));
+        await moveCard(a.page, 1, 0, 2);
+        await waitFor(b.page, (t) => NB.board.lists[2].notes.some((n) => n.text == t), moved);
+        // A has had its write's echo: the server's snapshot of the move's rev.
+        const rev = (await cloudBoard(a.page)).rev;
+        const echo = (l) => l.startsWith('[sync] trace snapshot: hasPendingWrites=false fromCache=false rev=' + rev + ' ');
+        for (let i = 0; i < 100 && ! aTrace.some(echo); i++)
+            await new Promise((r) => setTimeout(r, 200));
+        assert.ok(aTrace.some(echo), "A has its own write's echo");
+        assert.notDeepStrictEqual(await a.page.evaluate((rev) => window.scheduleKeys[rev], rev), written,
+            "the echo's Schedule keys are in another order than A's board has them");
+        assert.strictEqual(await a.page.evaluate(() => window.redraws), 0, "A doesn't redraw its own write's echo");
+    } finally {
+        await a.page.evaluate(() => {
+            firebase.firestore.DocumentSnapshot.prototype.data = window.realData;
+            if (window.realShow) window.showBoard = window.realShow;
+        });
+    }
+});
+
 scenario('recurring', async () => {
     await freshBoard('live from A');
     // So do a Recurring Card's Schedule and Due date, and A's own copy
