@@ -32,8 +32,8 @@ It's Nullboard with a few changes:
   Moving a card into Done plays gym-tracker's PR celebration on the card
   with a "+XP" badge showing what it earned and a screen flash (`js/celebrate.js`).
 - **XP bar**: World of Warcraft classic's experience bar along the bottom,
-  recreated in CSS (`js/xp.js`). Each card moved into Done earns a flat amount
-  by its Priority: Low 2500 XP, Medium 3500, Critical 5000, Recurring 5000.
+  recreated in CSS (`js/xp.js`). Each card moved into Done earns a flat amount:
+  5000 XP if it's Recurring (Late or not), 2500 for any other Priority.
   The amount is fixed when it enters Done, so changing its Priority there
   doesn't change it, and time in WIP earns nothing. Level 1
   takes 11500 XP and each level after costs 2% more than the last (44209 XP
@@ -52,7 +52,7 @@ It's Nullboard with a few changes:
 - **Card editor**: Edit, or "+ Card", opens the card in a big window over a
   dimmed board, on desktop and phone alike: its name, the four Priorities
   as big buttons, the Schedule line when Recurring, and Delete (asking first
-  if it has text). Enter, Esc, a click outside or Back saves and closes it;
+  if it has text). Enter, Tab, Esc, a click outside or Back saves and closes it;
   there's no cancel, as Undo takes an edit back. Cards don't edit in place;
   list and board titles still do.
 - **Priority**: every card is Recurring, Critical, Medium or Low (Low

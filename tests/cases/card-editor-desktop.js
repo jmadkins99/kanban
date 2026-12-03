@@ -1,6 +1,7 @@
 // On desktop, a Card is edited the way it is on a touch screen: the card
 // menu's Edit and "+ Card" open the Card editor, and no Card edits in place.
-// Enter, Esc and a click outside each save and close it; there's no cancel.
+// Enter, Tab (wherever the focus is in it), Esc and a click outside each
+// save and close it; there's no cancel. Shift+Tab doesn't.
 // Its Priority choices, the Schedule line and Delete work with a mouse. On a
 // wide window it's a sensible width. List and board titles still edit in
 // place, as they aren't Cards.
@@ -57,11 +58,12 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
         assert.deepStrictEqual(await page.evaluate(() => [document.activeElement.value, document.activeElement.placeholder]), ['', ''], 'a new Card starts empty, with no placeholder or hint');
         await clickAway(page);
 
-        // Enter, Esc and a click outside each save the name and close the
-        // editor; Enter doesn't start a new line.
+        // Enter, Tab, Esc and a click outside each save the name and close
+        // the editor; Enter doesn't start a new line.
         const name = before[0][0];
         for (const [how, close] of [
             ['Enter', () => page.keyboard.press('Enter')],
+            ['Tab', () => page.keyboard.press('Tab')],
             ['Esc', () => page.keyboard.press('Escape')],
             ['a click outside', () => clickAway(page)],
         ]) {
@@ -78,6 +80,17 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
             assert.strictEqual((await saved(0))[0][0], name, "the menu's Undo takes it back");
             assert.strictEqual(await page.evaluate((sel) => $(sel).hasClass('cm-open'), card(0, 0)), false, 'the card menu stays shut');
         }
+
+        // Shift+Tab only moves the focus: the editor stays open.
+        await edit(card(0, 0));
+        await page.keyboard.down('Shift');
+        await page.keyboard.press('Tab');
+        await page.keyboard.up('Shift');
+        await sleep(100);
+        assert.strictEqual(await editorOpen(), true, 'Shift+Tab keeps the editor open');
+        assert.strictEqual(await page.evaluate(() => $(document.activeElement).is('.edit')), false, 'and moves the focus off the name');
+        await clickAway(page);
+        await settle(page);
 
         // A click on a blank part of the editor takes the focus off the name;
         // Esc and Enter still save and close it.
@@ -107,6 +120,16 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
         await clickAway(page);
         assert.deepStrictEqual((await saved(0)).filter((n) => n[0] == 'buy milk'), [['buy milk', 'critical']], 'saved with its Priority');
 
+        // Tab right after picking a Priority saves it too.
+        await addCard(0);
+        await page.keyboard.type('buy eggs');
+        await clickIn('[role=radio][aria-label="Priority: Medium"]');
+        await page.keyboard.press('Tab');
+        await sleep(100);
+        await settle(page);
+        assert.strictEqual(await editorOpen(), false, 'Tab after a Priority click closes the editor');
+        assert.deepStrictEqual((await saved(0)).filter((n) => n[0] == 'buy eggs'), [['buy eggs', 'medium']], 'saved with its Priority');
+
         // Recurring shows the Schedule line; clicking into it keeps the editor
         // open, and Esc from there saves it too.
         await addCard(0);
@@ -124,6 +147,20 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
         assert.strictEqual(await editorOpen(), false, 'Esc in the Schedule line closes the editor');
         const plants = await page.evaluate(() => NB.board.lists.flatMap((l) => l.notes).filter((n) => n.text == 'water plants').map((n) => [n.priority, n.schedule.every, n.schedule.unit]));
         assert.deepStrictEqual(plants, [['recurring', 2, 'weeks']], 'saved Recurring, every 2 weeks');
+
+        // Tab in the Schedule line saves and closes it too.
+        await addCard(0);
+        await page.keyboard.type('feed cat');
+        await clickIn('[role=radio][aria-label="Priority: Recurring"]');
+        await clickIn('.sched-every');
+        await page.evaluate(() => document.activeElement.select());
+        await page.keyboard.type('3');
+        await page.keyboard.press('Tab');
+        await sleep(100);
+        await settle(page);
+        assert.strictEqual(await editorOpen(), false, 'Tab in the Schedule line closes the editor');
+        const cat = await page.evaluate(() => NB.board.lists.flatMap((l) => l.notes).filter((n) => n.text == 'feed cat').map((n) => [n.priority, n.schedule.every]));
+        assert.deepStrictEqual(cat, [['recurring', 3]], 'saved Recurring, every 3');
 
         // A new Card closed with no name is thrown away; emptying an existing
         // Card's name keeps the old one.

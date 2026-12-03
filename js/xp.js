@@ -10,14 +10,14 @@
  *	- Submit Day banks the Done cards' XP before clearing them. The bank is
  *	  keyed by xpId, so an Undo that brings banked cards back can't count
  *	  them twice, and syncing the bank is a plain merge.
- *	A card earns a flat amount by its Priority (AWARD), fixed when it enters
- *	Done: changing its Priority there doesn't change it, and time in WIP
+ *	A card earns RECURRING if it's Recurring (Late or not) and OTHER for any
+ *	other Priority, fixed when it enters Done: changing its Priority there doesn't change it, and time in WIP
  *	earns nothing. Level 1 takes 11500 XP and each level after costs 2% more
  *	than the one before, so 69 -> 70 takes 44209.
  */
 (function () {
 
-	var AWARD = { low: 2500, medium: 3500, critical: 5000, recurring: 5000 };
+	var RECURRING = 5000, OTHER = 2500;
 
 	// XP to go from `level` to level + 1, a whole number for the bar.
 	function levelCost(level) { return Math.round(11500 * Math.pow(1.02, level - 1)); }
@@ -124,11 +124,11 @@
 		progress: progress,
 		render: render,
 
-		// A card just moved into Done: give it its Priority's XP, return the amount.
+		// A card just moved into Done: give it its XP, return the amount.
 		award: function (meta)
 		{
 			gaining = true;
-			meta.xp = AWARD[Priority.of(meta)];
+			meta.xp = Priority.isRecurring(meta) ? RECURRING : OTHER;
 			meta.xpId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 			return meta.xp;
 		},
