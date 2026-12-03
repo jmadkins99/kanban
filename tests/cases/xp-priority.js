@@ -1,5 +1,5 @@
-// A Card entering Done earns a flat amount by its Priority: Low 2500, Medium
-// 3500, Critical 5000, Recurring 5000, and the +XP badge shows it. Time in WIP
+// A Card entering Done earns a flat amount: 5000 if it's Recurring (Late or
+// not), 2500 for any other Priority, and the +XP badge shows it. Time in WIP
 // earns nothing. The amount is fixed when it enters Done, so changing its
 // Priority there leaves it alone. XP already banked or earned (under the old
 // per-WIP-minute rule) loads as it was.
@@ -35,6 +35,7 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
     try {
         // Lists: 0 To-Do, 1 WIP, 2 Done.
         await page.evaluate(() => {
+            setText($('.wrap .board .list').eq(0).find('.head .text'), 'To-Do');
             setText($('.wrap .board .list').eq(1).find('.head .text'), 'WIP');
             setText($('.wrap .board .list').eq(2).find('.head .text'), 'Done');
             saveBoard();
@@ -43,7 +44,7 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
         assert.strictEqual(await total(), want, 'banked XP counts');
 
         // Each Priority, from To-Do to Done.
-        const award = { Low: 2500, Medium: 3500, Critical: 5000, Recurring: 5000 };
+        const award = { Low: 2500, Medium: 2500, Critical: 2500, Recurring: 5000 };
         for (const priority of Object.keys(award)) {
             const text = await page.evaluate(() => NB.board.lists[0].notes[0].text);
             await setPriority(card(0, 0), priority);
@@ -52,6 +53,22 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
             want += award[priority];
         }
         assert.strictEqual(await total(), want, 'the bar adds them up');
+
+        // A Late Card is still Recurring, so it earns 5000 too.
+        const late = await page.evaluate(() => NB.board.lists[0].notes[0].text);
+        await setPriority(card(0, 0), 'Recurring');
+        const isLate = await page.evaluate((text) => {
+            const $c = $('.wrap .board .list').eq(0).find('.card').filter((_, c) => getText($(c).find('.text')) == text);
+            const m = cardMeta($c), y = new Date(Date.now() - 2 * 86400000);
+            m.due = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+            saveBoard();
+            tickTimers();
+            return $c.hasClass('late');
+        }, late);
+        assert.strictEqual(isLate, true, 'the Card is Late');
+        await moveCard(page, 0, await indexOf(0, late), 2);
+        assert.deepStrictEqual(await inDone(late), { xp: 5000, badge: '+5000 XP' }, 'a Late Card earns 5000');
+        want += 5000;
 
         // Hours in WIP earn nothing extra: a Low Card 10 hours in, a Critical one an hour in.
         const [low, critical] = await page.evaluate(() => {
@@ -65,8 +82,8 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
         await moveCard(page, 1, await indexOf(1, low), 1);
         assert.deepStrictEqual(await inDone(low), { xp: 2500, badge: '+2500 XP' }, '10 hours in WIP: still 2500');
         await moveCard(page, 1, await indexOf(1, critical), 1);
-        assert.deepStrictEqual(await inDone(critical), { xp: 5000, badge: '+5000 XP' }, 'an hour in WIP: still 5000');
-        want += 2500 + 5000;
+        assert.deepStrictEqual(await inDone(critical), { xp: 2500, badge: '+2500 XP' }, 'an hour in WIP: still 2500');
+        want += 2500 + 2500;
 
         // Changing a Priority in Done doesn't change what the Card earned.
         await setPriority(card(2, await indexOf(2, low)), 'Critical');
