@@ -164,7 +164,22 @@
 		var fresh;          // resolves sync.boardFresh: the server's board has been seen
 		sync.boardFresh = new Promise(function (r) { fresh = r; });
 
-		// Firestore hands maps back with sorted keys, so compare a fixed shape.
+		// A map's keys in a fixed order, at every depth (a Card's Schedule is
+		// a map): the live server hands them back in its own order, not the
+		// written one, and a board that differs only in that isn't news.
+		// A null-prototype copy keeps a key named __proto__ as an ordinary key.
+		function sortMapKeys(x)
+		{
+			if (Array.isArray(x))
+				return x.map(sortMapKeys);
+			if (! x || typeof x != 'object')
+				return x;
+			var o = Object.create(null);
+			Object.keys(x).sort().forEach(function (k) { o[k] = sortMapKeys(x[k]); });
+			return o;
+		}
+
+		// The board as compared, in a fixed shape, its maps' keys sorted.
 		// It leaves out rev and base, so boards compare, and an echo is
 		// spotted, by content alone.
 		// It includes the day the board last changed: without it a board from
@@ -184,7 +199,7 @@
 							// plus every other per-Card field (Priority, Arrival, WIP and Critical timers, XP,
 							// Schedule and Due date), in a fixed key order. Nullboard's raw and
 							// collapsed flags are no longer shown, so they're left out.
-							Object.keys(n).sort().forEach(function (k) { if (! (k in o) && k != 'raw' && k != 'min' && n[k] != null) o[k] = n[k]; });
+							Object.keys(n).sort().forEach(function (k) { if (! (k in o) && k != 'raw' && k != 'min' && n[k] != null) o[k] = sortMapKeys(n[k]); });
 							return o;
 						})
 					};

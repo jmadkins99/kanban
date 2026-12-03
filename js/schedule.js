@@ -1,7 +1,5 @@
 /* A Recurring Card's Schedule and Due date, stored on the Card as
  *   schedule: { every: N, start: 'YYYY-MM-DD', unit: 'days' | 'weeks' | 'months' }
- *             (keys in this order: sync compares Cards as JSON, and Firestore
- *             hands maps back with sorted keys)
  *   due:      'YYYY-MM-DD', the next Schedule date
  * Days are local calendar dates written as 'YYYY-MM-DD'.
  *
