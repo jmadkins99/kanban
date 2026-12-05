@@ -134,6 +134,15 @@ runner patdir bash run.sh selftest-cases/01-pass
 { [ "$CODE" = 0 ] && has patdir "Running 1 case"; } && ok "a folder-prefixed pattern matches" || fail "pattern with folder prefix did not match (exit $CODE)"
 runner patnone bash run.sh no-such-case
 { [ "$CODE" != 0 ] && has patnone "No cases matched"; } && ok "a pattern that matches nothing is an error" || fail "zero matches exited $CODE"
+echo "a run that matches nothing leaves a summary saying so, not the previous run's"
+runner nomatch bash run.sh 01
+SUM_NOMATCH="$WORK/out-nomatch/summary.txt"
+grep -q "01-pass" "$SUM_NOMATCH" && ok "setup: the passing run left its summary" || fail "setup: no summary after the passing run"
+runner nomatch bash run.sh no-such-case
+{ [ "$CODE" != 0 ] && grep -q "No cases matched" "$SUM_NOMATCH" && grep -q "Nothing was run" "$SUM_NOMATCH"; } && ok "summary says no cases matched and nothing was run, exit $CODE" || fail "summary does not say nothing was run (exit $CODE)"
+! grep -q "01-pass" "$SUM_NOMATCH" && ok "the previous run's results are gone from the summary" || fail "summary still holds the previous run"
+runner nomatch2 TEST_OUT_DIR="$PREC" bash run.sh no-such-case
+{ [ "$CODE" != 0 ] && [ -f "$PREC/important.txt" ] && [ ! -e "$PREC/summary.txt" ]; } && ok "an unsafe TEST_OUT_DIR is still left alone on a no-match run" || fail "unsafe TEST_OUT_DIR was written to (exit $CODE)"
 
 echo "a failed npm ci stops run.sh and all.sh before anything runs"
 # A bare copy of the scripts with no node_modules and an npm that fails.

@@ -164,6 +164,13 @@ elif [ -n "$PATTERN" ]; then
 fi
 if [ "$TOTAL" -eq 0 ]; then
     echo "No cases matched."
+    # Leave the last-run summary describing this run, not the previous one. The
+    # TEST_OUT_DIR guard above has already passed, so OUT_DIR is the default
+    # folder or one that is safe to write in. Only summary.txt is replaced: the
+    # lock is not taken here, so a suite that holds it keeps its other files.
+    if mkdir -p "$OUT_DIR" 2>/dev/null; then
+        { echo "No cases matched."; echo "Nothing was run."; } > "$OUT_DIR/summary.txt" 2>/dev/null
+    fi
     exit 1
 fi
 echo "Running $TOTAL case(s), $JOBS at a time, then $SERIAL_COUNT serial one(s) alone."
