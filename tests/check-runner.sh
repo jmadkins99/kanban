@@ -138,7 +138,8 @@ SUM_NOMATCH="$WORK/out-nomatch/summary.txt"
 { [ "$CODE" = 0 ] && grep -q "01-pass" "$SUM_NOMATCH"; } && ok "setup: the passing run exited 0 and left its summary" || fail "setup: passing run exit $CODE or no summary"
 runner nomatch bash run.sh no-such-case
 { [ "$CODE" != 0 ] && has nomatch "No cases matched"; } && ok "a pattern that matches nothing is an error" || fail "zero matches exited $CODE"
-{ grep -q "No cases matched" "$SUM_NOMATCH" && grep -q "Nothing was run" "$SUM_NOMATCH"; } && ok "summary says no cases matched and nothing was run" || fail "summary does not say nothing was run"
+{ [ "$(cat "$SUM_NOMATCH")" = "$(printf 'No cases matched.
+Nothing was run.')" ]; } && ok "summary says exactly: no cases matched, nothing was run" || fail "summary does not say nothing was run"
 ! grep -q "01-pass" "$SUM_NOMATCH" && ok "the previous run's results are gone from the summary" || fail "summary still holds the previous run"
 [ "$(tail -n 1 "$WORK/nomatch.out")" = "Nothing was run." ] && ok "the console ends the way summary.txt does" || fail "console does not end with Nothing was run."
 echo "a no-match run in a fresh output folder leaves it accepted by the next run"
@@ -149,8 +150,8 @@ runner nmfresh bash run.sh 01
 echo "a no-match run leaves the folder alone while a live run holds the lock"
 mkdir -p "$WORK/out-nmheld"; echo keep > "$WORK/out-nmheld/summary.txt"; : > "$WORK/out-nmheld/.runner-last-run"
 write_lock other $$ "$(date +%s)"
-runner nmheld bash run.sh no-such-case
-{ [ "$CODE" != 0 ] && [ "$(cat "$WORK/out-nmheld/summary.txt")" = keep ] && has nmheld "left alone"; } && ok "summary untouched, no waiting, while the lock is held" || fail "no-match run touched the folder or waited (exit $CODE)"
+runner nmheld timeout 20 bash run.sh no-such-case
+{ [ "$CODE" = 1 ] && [ "$(cat "$WORK/out-nmheld/summary.txt")" = keep ] && [ -e "$WORK/out-nmheld/.runner-last-run" ] && has nmheld "left alone"; } && ok "summary untouched, no waiting, while the lock is held" || fail "no-match run touched the folder or waited (exit $CODE)"
 { [ "$(lock_pid)" = "$$" ]; } && ok "the held lock was not disturbed" || fail "the held lock changed"
 rm -rf "$LOCK"
 runner nomatch2 TEST_OUT_DIR="$PREC" bash run.sh no-such-case

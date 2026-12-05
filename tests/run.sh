@@ -183,8 +183,8 @@ fi
 # concurrent agent sessions stop slowing each other down (about 12 Chromes once
 # fought for the machine and every run got slower). Full runs and pattern runs
 # both take it. A run that is refused before it starts (bad TEST_CASES, bad
-# TEST_SHARD, an unsafe TEST_OUT_DIR) never takes it or waits for it. A run
-# that matches no case only tries it, without waiting (see below).
+# TEST_SHARD, no cases matched, an unsafe TEST_OUT_DIR) never takes it or waits
+# for it.
 #
 # THE CONVENTION (copied from gym-tracker's run.sh; keep the two identical, and see
 # the "Machine-wide test lock" section of gym-tracker's tests/README.md):
@@ -298,8 +298,6 @@ takeover_stale() {
     fi
 }
 
-# acquire_lock [nowait]: with "nowait" it returns 1 instead of waiting when a
-# live run holds the lock (a stale or just-released lock is still taken).
 acquire_lock() {
     local announced=0 watch_since=
     while :; do
@@ -307,10 +305,9 @@ acquire_lock() {
             printf 'repo=%s\npid=%s\nstarted=%s\n' "$LOCK_REPO" "$$" "$(date +%s)" > "$LOCK_INFO" ) 2>/dev/null; then
             LOCK_HELD=1
             rm -rf "$LOCK_DIR".gone.* 2>/dev/null        # copies a retire could not delete
-            return 0
+            return
         fi
         read_lock_info || continue                            # released just now: try again
-        if [ "${1:-}" = nowait ] && { [ -z "$INFO_PID" ] || pid_alive "$INFO_PID"; }; then return 1; fi
         if [ -z "$INFO_PID" ]; then                           # holder is mid-write?
             if [ -z "$watch_since" ]; then watch_since=$SECONDS; mkdir "$LOCK_DIR/watch-$$" 2>/dev/null; fi
             if [ $((SECONDS - watch_since)) -lt 5 ]; then sleep 0.2; continue; fi
@@ -377,30 +374,31 @@ cleanup() {
     rm -rf "$STATE" 2>/dev/null
 }
 trap cleanup EXIT
+# No case matched: leave the last-run folder describing this run, not the
+# previous one. The TEST_OUT_DIR guard above has already passed, so OUT_DIR is
+# the default folder or one that is safe to write in. The folder belongs to a
+# live run that holds the lock (it is about to read its summary back), so
+# look at the lock without taking it, and touch nothing if one does. A suite
+# that starts after this check resets the folder anyway, so that race is harmless.
+if [ "$TOTAL" -eq 0 ]; then
+    echo "No cases matched."
+    if [ "${TEST_LOCK_HELD:-}" != 1 ] && read_lock_info && pid_alive "$INFO_PID"; then
+        echo "Another test run holds the machine-wide test lock, so the last-run folder ($OUT_DIR) was left alone."
+    else
+        rm -rf "$OUT_DIR"
+        if mkdir -p "$OUT_DIR" && : > "$OUT_DIR/$OUT_MARKER"; then
+            { echo "No cases matched."; echo "Nothing was run."; } > "$OUT_DIR/summary.txt"
+        fi 2>/dev/null
+    fi
+    echo "Nothing was run."
+    exit 1
+fi
+
 # TEST_LOCK_HELD=1: a parent (all.sh) already holds the machine-wide lock for
 # this run, so this one neither takes nor waits for it. TEST_HOLD_LOCK=1 is how
 # that parent gets the lock: this process takes it, writes a line to the file
 # named by TEST_HOLD_LOCK_READY, and keeps it until its parent exits or kills
 # it. It runs no cases and leaves OUT_DIR alone.
-
-# No case matched: leave the last-run folder describing this run, not the
-# previous one. The TEST_OUT_DIR guard above has already passed, so OUT_DIR is
-# the default folder or one that is safe to write in. The folder belongs to
-# whoever holds the lock (that suite is about to read its summary back), so
-# take the lock without waiting; if a live run holds it, touch nothing.
-if [ "$TOTAL" -eq 0 ]; then
-    echo "No cases matched."
-    if [ "${TEST_LOCK_HELD:-}" = 1 ] || acquire_lock nowait; then
-        rm -rf "$OUT_DIR"
-        if mkdir -p "$OUT_DIR" && : > "$OUT_DIR/$OUT_MARKER"; then
-            { echo "No cases matched."; echo "Nothing was run."; } > "$OUT_DIR/summary.txt"
-        fi 2>/dev/null
-    else
-        echo "Another test run holds the machine-wide test lock, so the last-run folder ($OUT_DIR) was left alone."
-    fi
-    echo "Nothing was run."
-    exit 1
-fi
 if [ "${TEST_LOCK_HELD:-}" != 1 ]; then acquire_lock; fi
 if [ "${TEST_HOLD_LOCK:-}" = 1 ]; then
     echo held > "$TEST_HOLD_LOCK_READY"
