@@ -5,6 +5,8 @@
  *
  *	Total XP = banked XP + the XP of the cards sitting in Done lists.
  *	- A card moved into Done earns XP (stored on the card as xp + xpId).
+ *	  The exception: a card moved from one Done list to another earns no XP,
+ *	  since it was already in Done and keeps what it has.
  *	- Leaving Done any other way (moved out, deleted, Clear, Undo) drops it,
  *	  because the board no longer has it in Done.
  *	- Submit Day banks the Done cards' XP before clearing them. The bank is

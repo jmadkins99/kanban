@@ -162,12 +162,10 @@ if [ -n "$ONLY_SET" ]; then
 elif [ -n "$PATTERN" ]; then
     echo "Filter: only cases matching \"$PATTERN\""
 fi
-if [ "$TOTAL" -eq 0 ]; then
-    echo "No cases matched."
-    exit 1
+if [ "$TOTAL" -gt 0 ]; then
+    echo "Running $TOTAL case(s), $JOBS at a time, then $SERIAL_COUNT serial one(s) alone."
+    echo
 fi
-echo "Running $TOTAL case(s), $JOBS at a time, then $SERIAL_COUNT serial one(s) alone."
-echo
 
 # Each case writes its own output to its own file. Nothing is printed while
 # cases are in flight: with several running at once, interleaved writes would
@@ -376,6 +374,26 @@ cleanup() {
     rm -rf "$STATE" 2>/dev/null
 }
 trap cleanup EXIT
+# No case matched: leave the last-run folder describing this run, not the
+# previous one. The TEST_OUT_DIR guard above has already passed, so OUT_DIR is
+# the default folder or one that is safe to write in. The folder belongs to a
+# live run that holds the lock (it is about to read its summary back), so
+# look at the lock without taking it, and touch nothing if one does. A suite
+# that starts after this check resets the folder anyway, so that race is harmless.
+if [ "$TOTAL" -eq 0 ]; then
+    echo "No cases matched."
+    if [ "${TEST_LOCK_HELD:-}" != 1 ] && read_lock_info && pid_alive "$INFO_PID"; then
+        echo "Another test run holds the machine-wide test lock, so the last-run folder ($OUT_DIR) was left alone."
+    else
+        rm -rf "$OUT_DIR"
+        if mkdir -p "$OUT_DIR" && : > "$OUT_DIR/$OUT_MARKER"; then
+            { echo "No cases matched."; echo "Nothing was run."; } > "$OUT_DIR/summary.txt"
+        fi 2>/dev/null
+    fi
+    echo "Nothing was run."
+    exit 1
+fi
+
 # TEST_LOCK_HELD=1: a parent (all.sh) already holds the machine-wide lock for
 # this run, so this one neither takes nor waits for it. TEST_HOLD_LOCK=1 is how
 # that parent gets the lock: this process takes it, writes a line to the file

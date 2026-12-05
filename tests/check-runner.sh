@@ -132,8 +132,30 @@ runner patjs bash run.sh 01-pass.js
 { [ "$CODE" = 0 ] && has patjs "Running 1 case" && has patjs "01-pass"; } && ok "01-pass.js matches 01-pass" || fail "pattern with .js did not match (exit $CODE)"
 runner patdir bash run.sh selftest-cases/01-pass
 { [ "$CODE" = 0 ] && has patdir "Running 1 case"; } && ok "a folder-prefixed pattern matches" || fail "pattern with folder prefix did not match (exit $CODE)"
-runner patnone bash run.sh no-such-case
-{ [ "$CODE" != 0 ] && has patnone "No cases matched"; } && ok "a pattern that matches nothing is an error" || fail "zero matches exited $CODE"
+echo "a run that matches nothing leaves a summary saying so, not the previous run's"
+runner nomatch bash run.sh 01
+SUM_NOMATCH="$WORK/out-nomatch/summary.txt"
+{ [ "$CODE" = 0 ] && grep -q "01-pass" "$SUM_NOMATCH"; } && ok "setup: the passing run exited 0 and left its summary" || fail "setup: passing run exit $CODE or no summary"
+runner nomatch bash run.sh no-such-case
+{ [ "$CODE" != 0 ] && has nomatch "No cases matched"; } && ok "a pattern that matches nothing is an error" || fail "zero matches exited $CODE"
+{ [ "$(cat "$SUM_NOMATCH")" = "$(printf 'No cases matched.
+Nothing was run.')" ]; } && ok "summary says exactly: no cases matched, nothing was run" || fail "summary does not say nothing was run"
+! grep -q "01-pass" "$SUM_NOMATCH" && ok "the previous run's results are gone from the summary" || fail "summary still holds the previous run"
+[ "$(tail -n 1 "$WORK/nomatch.out")" = "Nothing was run." ] && ok "the console ends the way summary.txt does" || fail "console does not end with Nothing was run."
+echo "a no-match run in a fresh output folder leaves it accepted by the next run"
+runner nmfresh bash run.sh no-such-case
+[ -e "$WORK/out-nmfresh/.runner-last-run" ] && ok "the no-match run wrote the last-run marker" || fail "no marker after a no-match run"
+runner nmfresh bash run.sh 01
+{ [ "$CODE" = 0 ] && ! has nmfresh "Refusing"; } && ok "a valid run after it is accepted" || fail "the next run refused the folder (exit $CODE)"
+echo "a no-match run leaves the folder alone while a live run holds the lock"
+mkdir -p "$WORK/out-nmheld"; echo keep > "$WORK/out-nmheld/summary.txt"; : > "$WORK/out-nmheld/.runner-last-run"
+write_lock other $$ "$(date +%s)"
+runner nmheld timeout 20 bash run.sh no-such-case
+{ [ "$CODE" = 1 ] && [ "$(cat "$WORK/out-nmheld/summary.txt")" = keep ] && [ -e "$WORK/out-nmheld/.runner-last-run" ] && has nmheld "left alone"; } && ok "summary untouched, no waiting, while the lock is held" || fail "no-match run touched the folder or waited (exit $CODE)"
+{ [ "$(lock_pid)" = "$$" ]; } && ok "the held lock was not disturbed" || fail "the held lock changed"
+rm -rf "$LOCK"
+runner nomatch2 TEST_OUT_DIR="$PREC" bash run.sh no-such-case
+{ [ "$CODE" != 0 ] && [ -f "$PREC/important.txt" ] && [ ! -e "$PREC/summary.txt" ]; } && ok "an unsafe TEST_OUT_DIR is still left alone on a no-match run" || fail "unsafe TEST_OUT_DIR was written to (exit $CODE)"
 
 echo "a failed npm ci stops run.sh and all.sh before anything runs"
 # A bare copy of the scripts with no node_modules and an npm that fails.

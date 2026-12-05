@@ -31,6 +31,8 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
         return { xp: n.xp, badge: $c.find('.celebrate-badge').text() };
     }, text);
     const total = () => page.evaluate(() => XP.total());
+    // The bar's text as a person sees it: empty if the bar is hidden.
+    const barText = () => page.evaluate(() => $('.xp-bar__text:visible').text());
 
     try {
         // Lists: 0 To-Do, 1 WIP, 2 Done.
@@ -52,7 +54,8 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
             assert.deepStrictEqual(await inDone(text), { xp: award[priority], badge: `+${award[priority]} XP` }, priority + ' earns ' + award[priority]);
             want += award[priority];
         }
-        assert.strictEqual(await total(), want, 'the bar adds them up');
+        assert.strictEqual(await total(), want, 'the total adds them up');
+        assert.strictEqual(await barText(), 'Lvl 4, XP 10,480/12,204, 85%', 'the bar adds them up');
 
         // A Late Card is still Recurring, so it earns 5000 too.
         const late = await page.evaluate(() => NB.board.lists[0].notes[0].text);
