@@ -31,6 +31,15 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
         return { xp: n.xp, badge: $c.find('.celebrate-badge').text() };
     }, text);
     const total = () => page.evaluate(() => XP.total());
+    // What the bar on screen says for `xp` total XP, worked out here from the
+    // level curve (11500 for level 1, 2% more each level) and not by the app.
+    const barSays = (xp) => {
+        let level = 1, cost = 11500;
+        while (xp >= Math.round(cost)) { xp -= Math.round(cost); cost *= 1.02; level++; }
+        const need = Math.round(cost);
+        return `Lvl ${level}, XP ${xp.toLocaleString('en-US')}/${need.toLocaleString('en-US')}, ${Math.floor(xp / need * 100)}%`;
+    };
+    const barText = () => page.evaluate(() => $('.xp-bar__text').text());
 
     try {
         // Lists: 0 To-Do, 1 WIP, 2 Done.
@@ -52,7 +61,8 @@ const { openApp, moveCard, sleep, setPriority: setPriorityOn } = require('../lib
             assert.deepStrictEqual(await inDone(text), { xp: award[priority], badge: `+${award[priority]} XP` }, priority + ' earns ' + award[priority]);
             want += award[priority];
         }
-        assert.strictEqual(await total(), want, 'the bar adds them up');
+        assert.strictEqual(await total(), want, 'the total adds them up');
+        assert.strictEqual(await barText(), barSays(want), 'the bar adds them up');
 
         // A Late Card is still Recurring, so it earns 5000 too.
         const late = await page.evaluate(() => NB.board.lists[0].notes[0].text);
