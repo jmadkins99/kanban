@@ -1989,6 +1989,53 @@ button {
 	transform: translateY(64px);
 }
 
+/* DONE: gym-tracker's .log-btn in the day's accent, below the Card. Swiping up
+   shows it and pushes the Card up, over the position line. */
+.pd-done {
+	position: absolute;
+	bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+	left: 50%;
+	transform: translateX(-50%);
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 366px;
+	padding: 12px;
+	border: none;
+	border-radius: 8px;
+	background: var(--accent);
+	color: #e6e6f2;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity 0.2s, visibility 0.2s;
+}
+
+.pd-done:active {
+	transform: translateX(-50%) scale(0.98);
+}
+
+.pd-done-shown .pd-done {
+	opacity: 1;
+	visibility: visible;
+}
+
+.pd-done-shown .pd-slot.pd-active {
+	transform: translateY(-64px);
+}
+
+.pd-done-shown .pd-count {
+	visibility: hidden;
+}
+
+/* The celebration's badge sits at the foot of the Card, clear of the Priority icon and timer. */
+.pd-card .celebrate-badge {
+	top: auto;
+	bottom: 18px;
+}
+
 /* gym-tracker's card */
 .pd-card {
 	flex: 1;

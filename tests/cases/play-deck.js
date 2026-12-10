@@ -217,6 +217,83 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         await app.reload();
         assert.strictEqual(await layer(), 0, 'a reload lands on the board');
 
+        // DONE: a real drag up reveals it and moves nothing; tapping it finishes the Card
+        // with its XP and the celebration on the deck's Card, then the deck lands.
+        await page.evaluate(() => { setText($('.wrap .board .list').eq(0).find('.head .text'), 'Done'); moveCardTo($('.wrap .board .list').eq(1).find('.card').first(), $('.wrap .board .list').eq(2)); moveCardTo($('.wrap .board .list').eq(1).find('.card').first(), $('.wrap .board .list').eq(2)); saveBoard(); });
+        const doneCount = () => page.evaluate(() => $('.wrap .board .list.done-list .card').length);
+        const wipCount = () => page.evaluate(() => $('.wrap .board .list.wip-list .card').length);
+        const shownNow = () => page.evaluate(() => $('.pd-count').text() + ' ' + $('.pd-active .pd-name').text());
+        const doneShown = () => page.evaluate(() => $('.play-deck-layer').hasClass('pd-done-shown') && getComputedStyle($('.pd-done')[0]).visibility == 'visible' && !$('.play-deck-layer').hasClass('pd-exit-shown'));
+        const drag = async (dx, dy) => {
+            const [x, y] = await page.evaluate(() => { const r = $('.pd-stage')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            for (let i = 1; i <= 6; i++) { await page.mouse.move(x + dx * i / 6, y + dy * i / 6); await sleep(20); }
+            await page.mouse.up();
+            await sleep(450);
+        };
+        const swipeUp = async () => { await drag(0, -120); assert.ok(await doneShown(), 'a drag up reveals DONE'); };
+        const entryBefore = await entry();
+        await page.tap('.wrap .board .list:nth-child(3) .head .play-deck');
+        await page.waitForFunction(() => $('.play-deck-layer:visible').length);
+        const doneBefore = await doneCount();
+        assert.strictEqual(await shownNow(), '1 of 5 ' + LONG);
+        await swipeUp();
+        assert.ok(await page.evaluate(() => { const d = $('.pd-done')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(), s = getComputedStyle($('.pd-done')[0]); const probe = (prop, v) => { const p = document.createElement('i'); p.style[prop] = v; document.body.append(p); const r = getComputedStyle(p)[prop]; p.remove(); return r; }; return d.top >= c.bottom - 1 && $('.pd-done').text() == 'DONE' && s.backgroundColor == probe('background-color', 'var(--accent)') && s.fontWeight == '600' && s.fontSize == '14px'; }), 'DONE sits below the Card, in the log button font');
+        assert.deepStrictEqual([await doneCount(), await wipCount()], [doneBefore, 5], 'revealing moves nothing');
+        await drag(0, 120); // the first touch only puts DONE away
+        assert.ok(!await doneShown());
+        await drag(0, 120);
+        assert.ok(await page.evaluate(() => $('.play-deck-layer').hasClass('pd-exit-shown') && !$('.play-deck-layer').hasClass('pd-done-shown')), 'only one of DONE and EXIT shows');
+        await drag(0, -120); // the first touch only puts EXIT away
+        await swipeUp();
+
+        await page.tap('.pd-done');
+        assert.deepStrictEqual([await doneCount(), await wipCount()], [doneBefore + 1, 4], 'the Card is in Done');
+        const fx = await page.evaluate(() => ({ badge: $('.pd-active .pd-card .celebrate-badge').text(), flash: $('.celebrate-flash').length,
+            xp: $('.wrap .board .list.done-list .card').toArray().map((c) => $(c).data('meta').xp).filter(Boolean).length }));
+        assert.deepStrictEqual(fx, { badge: '+2500 XP', flash: 1, xp: 1 }, 'XP and the celebration on the deck\'s Card');
+        await page.waitForFunction(() => $('.pd-count').text() == '1 of 4', { timeout: 5000 });
+        assert.ok(!(await shownNow()).includes(LONG), 'it lands on the Card that was after');
+        assert.strictEqual(await page.evaluate(() => $('.celebrate-badge').length), 0);
+
+        // The last position lands on the one before.
+        await drag(-150, 0);
+        await drag(-150, 0);
+        await drag(-150, 0);
+        assert.ok((await shownNow()).startsWith('4 of 4'));
+        const lastName = await page.evaluate(() => $('.pd-active .pd-name').text());
+        await swipeUp();
+        await page.tap('.pd-done');
+        await sleep(1000);
+        assert.ok((await shownNow()).startsWith('4 of 4'), 'the celebration holds the deck for its 2 seconds');
+        await page.waitForFunction(() => $('.pd-count').text() == '3 of 3', { timeout: 5000 });
+        assert.ok(!(await shownNow()).includes(lastName), 'the one before');
+
+        // A sideways swipe during the celebration moves on at once: right to the Card before, left to the one after.
+        await swipeUp();
+        await page.tap('.pd-done');
+        await drag(150, 0);
+        assert.strictEqual((await shownNow()).slice(0, 6), '2 of 2', 'right moved to the Card before at once');
+        await drag(150, 0);
+        await swipeUp();
+        await page.tap('.pd-done');
+        await drag(-150, 0);
+        assert.strictEqual((await shownNow()).slice(0, 6), '1 of 1', 'left moved to the Card after at once');
+        await sleep(2400);
+        assert.strictEqual((await shownNow()).slice(0, 6), '1 of 1', 'and the landing never fires after');
+        assert.strictEqual(await layer(), 1);
+
+        // Finishing the last WIP Card closes the deck after the celebration, leaving no extra entry.
+        await swipeUp();
+        await page.tap('.pd-done');
+        assert.strictEqual(await layer(), 1, 'still there during the celebration');
+        await page.waitForFunction(() => !$('.play-deck-layer').length);
+        await sleep(300); // after the reload the entry itself still holds the earlier deck's state
+        assert.strictEqual(await entry(), entryBefore, 'closed with no extra entry');
+        assert.deepStrictEqual([await doneCount(), await wipCount()], [doneBefore + 5, 0]);
+        assert.strictEqual(await page.evaluate(() => $('.wrap .board').length), 1);
+
         assert.deepStrictEqual(app.errors, []);
         console.log('PASS  play-deck');
     } finally {
