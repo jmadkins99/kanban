@@ -28,7 +28,7 @@ Prod board, History or write rates: `docs/prod-tools/`.
 
 ## Screenshot check: only what tests can't cover
 
-If a change has something the E2E tests can't verify (how it looks or feels),
+If a change has something the E2E tests can't verify (how it looks),
 screenshot the changed screens at phone (390×844) and desktop (1280×800)
 sizes with `tests/shots.js`, and show them to Josh per the root AGENTS.md
 (Showing Josh screenshots):
@@ -43,6 +43,10 @@ List (the phone shows one List per screen), `--lists` picking Lists by
 position from 1, and prints each path.
 Don't push until Josh says it looks good. A change the tests fully cover needs
 no check.
+
+A change to how something feels (a gesture, an animation) also gets a hand
+test: serve localhost as below and have Josh try it at phone size and in his
+own desktop window before the PR is marked ready.
 
 When Josh asks for localhost, serve the app and give him the link:
 
