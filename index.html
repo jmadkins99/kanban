@@ -2720,6 +2720,7 @@
 		playDeck = { list: $list[0], index: 0 };
 		$('<div class=play-deck-layer role=dialog aria-modal=true aria-label="Play deck" tabindex=-1>' +
 			'<div class=pd-stage><div class=pd-rail><div class=pd-slot></div></div></div>' +
+			'<button type=button class=pd-exit>EXIT</button>' +
 			'<div class=pd-count></div></div>').appendTo('body').focus();
 		showPlayDeckCard();
 
@@ -2736,6 +2737,7 @@
 			return;
 		playDeck = null;
 		$('.play-deck-layer').remove();
+		cancelAnimationFrame(pdPaint);
 
 		if (playDeckHistory)
 		{
@@ -2771,6 +2773,89 @@
 	$('.wrap').on('click', '.board .play-deck', function(){
 		openPlayDeck($(this).closest('.list'));
 		return false;
+	});
+
+
+	/*
+	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
+	 *	gym-tracker's swipe rail. The Card follows it (down damped) and
+	 *	PlayDeck.gesture says what a release means; PD_ACTIONS maps each result
+	 *	to what it does. Only exit does something yet.
+	 */
+	var PD_ACTIONS = { exit: revealPlayDeckExit };
+	var pdDrag = null, pdPaint = 0;
+
+	function revealPlayDeckExit() { $('.play-deck-layer').addClass('pd-exit-shown'); }
+	function hidePlayDeckExit() { $('.play-deck-layer').removeClass('pd-exit-shown'); }
+
+	// Hand the dragged nodes back to the stylesheet, so a release never leaves a transform behind.
+	function pdRest()
+	{
+		$('.pd-rail, .pd-slot').css({ transform: '', transition: '' });
+	}
+
+	function pdPaintFrame()
+	{
+		pdPaint = 0;
+		if (! pdDrag || ! pdDrag.axis || pdDrag.ignore)
+			return;
+		if (pdDrag.axis == 'x')
+			$('.pd-rail').css({ transition: 'none', transform: 'translateX(' + pdDrag.dx + 'px)' });
+		else
+			$('.pd-slot').css({ transition: 'none', transform: 'translateY(' + (pdDrag.dy < 0 ? pdDrag.dy : pdDrag.dy * 0.2) + 'px)' });
+	}
+
+	$('body').on('pointerdown', '.pd-stage', function(e){
+		var ev = e.originalEvent;
+		this.setPointerCapture(ev.pointerId);
+		pdDrag = { x: ev.clientX, y: ev.clientY, dx: 0, dy: 0, vx: 0, vy: 0, axis: null,
+			width: this.offsetWidth || 320, lastX: ev.clientX, lastY: ev.clientY, lastT: ev.timeStamp,
+			ignore: $('.play-deck-layer').hasClass('pd-exit-shown') };
+		hidePlayDeckExit(); // a touch anywhere else puts EXIT away
+	});
+
+	$('body').on('pointermove', '.pd-stage', function(e){
+		var ev = e.originalEvent, g = pdDrag;
+		if (! g)
+			return;
+		g.dx = ev.clientX - g.x;
+		g.dy = ev.clientY - g.y;
+		if (! g.axis && Math.hypot(g.dx, g.dy) > 10)
+			g.axis = Math.abs(g.dx) > Math.abs(g.dy) ? 'x' : 'y';
+		var dt = ev.timeStamp - g.lastT;
+		if (dt > 0)
+		{
+			g.vx = (ev.clientX - g.lastX) / dt;
+			g.vy = (ev.clientY - g.lastY) / dt;
+		}
+		g.lastX = ev.clientX;
+		g.lastY = ev.clientY;
+		g.lastT = ev.timeStamp;
+		if (! pdPaint)
+			pdPaint = requestAnimationFrame(pdPaintFrame);
+	});
+
+	$('body').on('pointerup pointercancel', '.pd-stage', function(){
+		var g = pdDrag;
+		pdDrag = null;
+		cancelAnimationFrame(pdPaint);
+		pdPaint = 0;
+		pdRest();
+		if (! g || g.ignore || ! playDeck)
+			return;
+		var act = PD_ACTIONS[PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: g.vx, vy: g.vy, width: g.width,
+			index: playDeck.index, count: $(playDeck.list).find('.card').length })];
+		if (act)
+			act();
+	});
+
+	$('body').on('pointerdown', '.play-deck-layer', function(e){
+		if (! $(e.target).closest('.pd-exit, .pd-stage').length)
+			hidePlayDeckExit();
+	});
+
+	$('body').on('click', '.pd-exit', function(){
+		closePlayDeck();
 	});
 
 	$(window).on('popstate', function(){
