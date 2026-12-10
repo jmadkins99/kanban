@@ -91,7 +91,8 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 // On desktop the Card follows the window, full screen and half screen, and its text grows with it.
                 const fill = () => page.evaluate(() => {
                     const c = $('.pd-active .pd-card')[0].getBoundingClientRect(), px = (s) => parseFloat(getComputedStyle($(s)[0]).fontSize);
-                    return { vw: innerWidth, card: c.width, mid: c.left + c.width / 2, name: px('.pd-active .pd-name'), timer: px('.pd-active .pd-timer'), prio: $('.pd-active .pd-prio')[0].offsetWidth };
+                    const n = $('.pd-active .pd-name')[0].getBoundingClientRect();
+                    return { vw: innerWidth, card: c.width, mid: c.left + c.width / 2, fits: n.top >= c.top && n.bottom <= c.bottom, name: px('.pd-active .pd-name'), timer: px('.pd-active .pd-timer'), prio: $('.pd-active .pd-prio')[0].offsetWidth };
                 });
                 const big = await fill();
                 await page.setViewport({ width: 640, height: 800 });
@@ -99,9 +100,12 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 const half = await fill();
                 await page.setViewport({ width: 1280, height: 800 });
                 await sleep(100);
-                for (const f of [big, half]) assert.ok(f.card >= f.vw - 40 && Math.abs(f.mid - f.vw / 2) < 2, 'the Card nearly fills the window: ' + JSON.stringify(f));
+                for (const size of [big, half]) {
+                    assert.ok(size.card >= size.vw - 40 && Math.abs(size.mid - size.vw / 2) < 2, 'the Card nearly fills the window: ' + JSON.stringify(size));
+                    assert.ok(size.fits, 'the whole Name is on the Card: ' + JSON.stringify(size));
+                }
                 assert.ok(big.name > 40 && big.timer > 15 && big.prio > 28, 'the text reads bigger on a big window: ' + JSON.stringify(big));
-                assert.ok(half.name < big.name, 'and scales with the window: ' + JSON.stringify([big, half]));
+                assert.ok(half.name < big.name && half.timer < big.timer && half.prio < big.prio, 'and scales with the window: ' + JSON.stringify([big, half]));
             }
 
             // The Card keeps the touch for the gesture, since nothing scrolls inside it; the board under the layer is out of Tab's reach.
