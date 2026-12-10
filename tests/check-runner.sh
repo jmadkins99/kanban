@@ -168,6 +168,18 @@ printf '#!/usr/bin/env bash\necho "npm $*" >> "%s/npm.calls"\nexit 1\n' "$T" > "
 ( cd "$T/tests" && PATH="$T/bin:$PATH" TEST_LOCK_FILE="$LOCK" TEST_OUT_DIR="$T/out" bash all.sh > "$WORK/npm-all.out" 2>&1 ); CODE=$?
 { [ "$CODE" != 0 ] && ! grep -q "Running" "$WORK/npm-all.out" && [ "$(tail -n 1 "$WORK/npm-all.out")" = "FAIL  npm ci" ]; } && ok "all.sh stops when npm ci fails" || fail "all.sh went on after npm ci failed (exit $CODE): $(cat "$WORK/npm-all.out")"
 
+echo "a dependency missing from node_modules is reinstalled, a complete node_modules is not"
+STALE="$WORK/stale-deps"; mkdir -p "$STALE/cases" "$WORK/logbin"
+cp run.sh package.json "$STALE/"
+printf '#!/bin/sh\necho "npm $*" >> "%s/npm.calls"\nexit 0\n' "$STALE" > "$WORK/logbin/npm"; chmod +x "$WORK/logbin/npm"
+( cd "$STALE" && node -e 'const p=require("./package.json"),fs=require("fs");for(const n of Object.keys({...p.dependencies,...p.devDependencies})){fs.mkdirSync("node_modules/"+n,{recursive:true});fs.writeFileSync("node_modules/"+n+"/package.json","{}")}' )
+runstale() { ( cd "$STALE" && env -u TEST_CASES_DIR -u TEST_SLOT_CHROME PATH="$WORK/logbin:$PATH" TEST_OUT_DIR="$WORK/out-stale" TEST_LOCK_FILE="$LOCK" bash run.sh nothing-matches > "$WORK/stale.out" 2>&1 ); }
+runstale
+[ ! -e "$STALE/npm.calls" ] && ok "complete node_modules is not reinstalled" || fail "npm ran though every dependency was installed"
+rm -rf "$STALE/node_modules/puppeteer-core"
+runstale
+[ -s "$STALE/npm.calls" ] && ok "a missing dependency triggers npm ci" || fail "run.sh ignored a dependency missing from node_modules"
+
 echo "sync.sh takes the machine-wide lock unless all.sh holds it"
 mkdir -p "$T/firebase"
 printf '#!/usr/bin/env bash\nmkdir -p node_modules\nexit 0\n' > "$T/bin/npm"
