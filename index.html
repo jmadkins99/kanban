@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=18"></script>
+  <script src="js/accentColor.js?v=19"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=18">
+  <link rel="stylesheet" href="css/kanban.css?v=19">
 
 </head>
 <body>
@@ -160,6 +160,7 @@
 		<div class=list>
 			<div class=head>
 				<div class=text></div>
+				<button type=button class=play-deck aria-label="Play deck"><svg viewBox="0 0 16 16" aria-hidden=true focusable=false><path d="M4 2.5v11l9-5.5z"/></svg></button>
 				<input class=edit spellcheck=false placeholder='Name of the list'>
 				<div class=menu>
 					<a href=# class=teaser>&equiv;</a>
@@ -235,12 +236,13 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=18"></script>
+<script src="extras/jquery-3.6.0.min.js?v=19"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=18"></script>
-<script src="js/schedule.js?v=18"></script>
-<script src="js/due.js?v=18"></script>
-<script src="js/group.js?v=18"></script>
+<script src="js/priority.js?v=19"></script>
+<script src="js/schedule.js?v=19"></script>
+<script src="js/due.js?v=19"></script>
+<script src="js/group.js?v=19"></script>
+<script src="js/playdeck.js?v=19"></script>
 
 <script type="text/javascript">
 
@@ -1408,7 +1410,8 @@
 		$('.wrap .board .list').each(function(){
 			var title = getText($(this).find('.head .text'));
 			$(this).toggleClass('done-list', isDoneTitle(title))
-			       .toggleClass('wip-list',  isWipTitle(title));
+			       .toggleClass('wip-list',  isWipTitle(title))
+			       .toggleClass('has-cards', !! $(this).find('.card').length); // for the play button
 		});
 	}
 
@@ -1576,20 +1579,24 @@
 
 	// A card was just moved to another list; call before saving. One that
 	// arrived in Done from another list earns its XP and gets celebrated.
-	function cardMoved($card, fromDone)
+	// With `$shown`, the celebration plays on that element instead of the Card (the Play deck's).
+	function cardMoved($card, fromDone, $shown)
 	{
 		if (fromDone || ! $card.closest('.list').hasClass('done-list'))
 			return;
 
 		var xp = XP.award(cardMeta($card));
-		if (window.Celebrate) Celebrate.done($card[0], xp);
+		if (window.Celebrate) Celebrate.done(($shown || $card)[0], xp);
 	}
 
-	// gym-tracker's clock face: 0m 7s, 4m 12s, 1h 2m 3s
-	function formatTimer(ms)
+	// gym-tracker's clock face: 0m 7s, 4m 12s, 1h 2m 3s. With `days` (the WIP
+	// timer), 24 hours or more reads 1d 3h 4m 5s.
+	function formatTimer(ms, days)
 	{
 		var s = Math.max(0, Math.floor(ms / 1000));
 		var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+		if (days && h >= 24)
+			return Math.floor(h / 24) + 'd ' + h % 24 + 'h ' + m + 'm ' + (s % 60) + 's';
 		return (h ? h + 'h ' : '') + m + 'm ' + (s % 60) + 's';
 	}
 
@@ -1617,10 +1624,12 @@
 				       .toggleClass('next-waiting', !! s.next)
 				       .find('.wip-timer').toggleClass('critical', !! s.from).toggleClass('next', !! s.next)
 				       .toggleClass('next-critical', s.nextCritical)
-				       .text(since ? formatTimer(moment.now - since) : s.next ? 'Next: ' + Schedule.label(s.next) : '')
+				       .text(since ? formatTimer(moment.now - since, wip) : s.next ? 'Next: ' + Schedule.label(s.next) : '')
 				       .each(function(){ this.style.setProperty('--next-fill', s.next ? s.nextFill : ''); });
 			});
 		});
+
+		tickPlayDeck(moment.now);
 
 		// Not while editing: moving the Card being edited would end the edit.
 		if (lateUnsorted && ! $('.wrap .board .editing').length)
@@ -1689,6 +1698,7 @@
 	//
 	function openBoard(board_id)
 	{
+		closePlayDeck(); // a full redraw, so the deck would show stale Cards
 		closeBoard(true);
 
 		NB.board = NB.storage.loadBoard(board_id, null);
@@ -2550,7 +2560,7 @@
 	// And Enter when the focus isn't in one of its inputs or buttons (the
 	// name's Enter is below).
 	$(document).on('keydown', function(ev){
-		if (! $('.wrap .board .card.in-editor').length)
+		if (playDeck || ! $('.wrap .board .card.in-editor').length)
 			return;
 		var tab = ev.keyCode == 9 && ! (ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey);
 		if (ev.keyCode != 27 && ! tab && ! (ev.keyCode == 13 && ! $(ev.target).is(':input')))
@@ -2691,6 +2701,286 @@
 		if (brand_new && $item.hasClass('list'))
 			addCard($item);
 	}
+
+	// @section Play deck
+	/*
+	 *	The Play deck: a WIP List's Cards one at a time, full screen. The layer
+	 *	sits on <body>, outside .wrap, so the Card menu never attaches inside
+	 *	it. It holds only the board's Card elements it was opened on and the
+	 *	position shown, in memory, so DONE finishes the Card on screen even if
+	 *	the board reorders under it. Any full board redraw closes it
+	 *	(openBoard). Back closes it, as it closes the Card editor. The rest of
+	 *	the page is inert while it's open, so Tab stays inside.
+	 */
+	var PD_GAP = 14;            // px between neighbouring Cards on the rail, as --deck-gap in gym-tracker
+	var pdRailFrame = 0;
+	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted } while open
+	var playDeckHistory = false; // an entry it pushed
+	var playDeckPops = 0;        // popstates of entries it took back itself
+
+	function openPlayDeck($list)
+	{
+		if (playDeck || ! $list.find('.card').length)
+			return;
+		playDeck = { list: $list[0], cards: $list.find('.card').toArray(), index: 0, celebrating: false, landTimer: 0, inerted: [] };
+		var $layer = $('<div class=play-deck-layer role=dialog aria-modal=true aria-label="Play deck" tabindex=-1>' +
+			'<div class=pd-stage><div class=pd-rail></div></div>' +
+			'<button type=button class=pd-exit>EXIT</button>' +
+			'<button type=button class=pd-done>DONE</button>' +
+			'<div class=pd-count></div></div>').appendTo('body');
+		$('body > *').not($layer).each(function(){
+			if (! this.inert)
+			{
+				this.inert = true;
+				playDeck.inerted.push(this);
+			}
+		});
+		$layer.focus();
+		showPlayDeckCard();
+
+		if (window.history && history.pushState)
+		{
+			history.pushState({ playDeck: true }, '');
+			playDeckHistory = true;
+		}
+	}
+
+	function closePlayDeck()
+	{
+		if (! playDeck)
+			return;
+		clearTimeout(playDeck.landTimer);
+		playDeck.inerted.forEach(function(el){ el.inert = false; });
+		playDeck = null;
+		$('.play-deck-layer').remove();
+		pdCancelDrag();
+
+		if (playDeckHistory)
+		{
+			playDeckHistory = false;
+			playDeckPops++;
+			history.back();
+		}
+	}
+
+	// Builds the slots for the Card at the deck's position and its neighbours (the
+	// rail holds just those three, so there's no wrap-around) and the "N of M"
+	// line. With dir (1 for next, -1 for previous) the rail commits at once, then
+	// travels home from where the eye last saw it, so a second swipe is never dropped.
+	function showPlayDeckCard(dir)
+	{
+		var n = playDeck.cards.length;
+		var $rail = $('.pd-rail').empty();
+		for (var k = -1; k <= 1; k++)
+		{
+			var i = playDeck.index + k;
+			if (i < 0 || i >= n)
+				continue;
+			$('<div class=pd-slot>').attr('data-i', i).toggleClass('pd-active', k == 0)
+				.css('left', 'calc((100% + ' + PD_GAP + 'px) * ' + k + ')')
+				.attr('aria-hidden', k ? 'true' : null)
+				.append($('<div class=pd-card>').append(
+					$('<span class=pd-prio role=img>'), $('<span class=pd-timer>'), $('<div class=pd-name>')))
+				.appendTo($rail);
+		}
+		$('.pd-slot').each(function(){
+			var $card = $(playDeck.cards[$(this).attr('data-i')]);
+			var badge = Priority.badge(Priority.of(cardMeta($card)));
+			$(this).find('.pd-prio').attr(badge.attrs).html(badge.icon);
+			$(this).find('.pd-name').text(getText($card.find('.text')));
+		});
+		$('.pd-count').text((playDeck.index + 1) + ' of ' + n);
+		tickPlayDeck(Date.now());
+
+		cancelAnimationFrame(pdRailFrame);
+		if (! dir)
+			return;
+		$rail.css({ transition: 'none', transform: 'translateX(' + dir * ($('.pd-stage')[0].offsetWidth + PD_GAP) + 'px)' });
+		pdRailFrame = requestAnimationFrame(function(){ // two frames, or the offset and the transition land together and nothing moves
+			pdRailFrame = requestAnimationFrame(function(){
+				$rail.css({ transition: '', transform: '' });
+			});
+		});
+	}
+
+	function movePlayDeck(delta)
+	{
+		if (playDeck.celebrating) // moving on during the celebration: the Card after the finished one is now at its position
+		{
+			clearTimeout(playDeck.landTimer);
+			playDeck.celebrating = false;
+			playDeck.index -= delta > 0 ? 0 : 1;
+		}
+		else
+			playDeck.index += delta;
+		hidePlayDeckReveals();
+		showPlayDeckCard(delta);
+	}
+
+	function tickPlayDeck(now)
+	{
+		if (! playDeck || playDeck.celebrating)
+			return;
+		$('.pd-slot').each(function(){
+			var m = cardMeta($(playDeck.cards[$(this).attr('data-i')]));
+			$(this).find('.pd-timer').text(m.wip ? formatTimer(now - m.wip, true) : '');
+		});
+	}
+
+	$('.wrap').on('click', '.board .play-deck', function(){
+		openPlayDeck($(this).closest('.list'));
+		return false;
+	});
+
+
+	/*
+	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
+	 *	gym-tracker's swipe rail. The Card follows it along the axis it locked to
+	 *	(down damped) and PlayDeck.gesture says what a release means; PD_ACTIONS
+	 *	maps each result to what it does. Up and down only reveal DONE and EXIT.
+	 *	Only the first pointer drags, and a cancelled one springs back.
+	 */
+	var PD_ACTIONS = { next: function(){ movePlayDeck(1); }, prev: function(){ movePlayDeck(-1); }, exit: revealPlayDeckExit, done: revealPlayDeckDone };
+	var pdDrag = null, pdPaint = 0;
+
+	// One of DONE and EXIT shows at a time.
+	function revealPlayDeckExit() { $('.play-deck-layer').removeClass('pd-done-shown').addClass('pd-exit-shown'); }
+	function revealPlayDeckDone() { $('.play-deck-layer').removeClass('pd-exit-shown').addClass('pd-done-shown'); }
+	function hidePlayDeckReveals() { $('.play-deck-layer').removeClass('pd-exit-shown pd-done-shown'); }
+
+	// DONE: the shown Card goes to Done as the board's Card menu sends it,
+	// celebrated on the deck's Card; after the celebration the deck lands on
+	// PlayDeck.landing's position, or closes when WIP is empty. The celebration is
+	// marked first, so nothing redraws the finished Card as its neighbour, and a
+	// drag in flight is dropped, so it can't act on what lands.
+	function donePlayDeckCard()
+	{
+		var d = playDeck, $card = $(d.cards[d.index]);
+		var $to = $('.wrap .board .list.done-list').first();
+		if (d.celebrating || ! $card.length || ! $to.length || ! $.contains(d.list, $card[0]))
+			return;
+		d.celebrating = true;
+		pdCancelDrag();
+		hidePlayDeckReveals();
+		moveCardTo($card, $to);
+		applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
+		cardMoved($card, false, $('.pd-active .pd-card'));
+		saveBoard();
+		d.cards.splice(d.index, 1);
+		d.landTimer = setTimeout(function(){
+			d.celebrating = false;
+			var to = PlayDeck.landing(d.index, d.cards.length);
+			if (to == 'closed')
+				return closePlayDeck();
+			pdCancelDrag();
+			d.index = to;
+			showPlayDeckCard();
+		}, 2000);
+	}
+
+	// Hand the dragged nodes back to the stylesheet, so a release never leaves a transform behind.
+	function pdRest()
+	{
+		$('.pd-rail, .pd-slot.pd-active').css({ transform: '', transition: '' });
+	}
+
+	function pdCancelDrag()
+	{
+		pdDrag = null;
+		cancelAnimationFrame(pdPaint);
+		pdPaint = 0;
+		pdRest();
+	}
+
+	function pdPaintFrame()
+	{
+		pdPaint = 0;
+		if (! pdDrag || ! pdDrag.axis || pdDrag.ignore)
+			return;
+		if (pdDrag.axis == 'x')
+			$('.pd-rail').css({ transition: 'none', transform: 'translateX(' + (pdDrag.railX + pdDrag.dx) + 'px)' });
+		else
+			$('.pd-slot.pd-active').css({ transition: 'none', transform: 'translateY(' + (pdDrag.dy < 0 ? pdDrag.dy : pdDrag.dy * 0.2) + 'px)' });
+	}
+
+	$('body').on('pointerdown', '.pd-stage', function(e){
+		var ev = e.originalEvent;
+		if (pdDrag || ! ev.isPrimary) // one drag at a time, whatever device starts another
+			return;
+		this.setPointerCapture(ev.pointerId);
+
+		// Grabbing the rail mid-slide: stop the slide where it is and drag from there.
+		var $rail = $('.pd-rail');
+		cancelAnimationFrame(pdRailFrame);
+		var railX = new DOMMatrix($rail.css('transform')).m41;
+		if (railX)
+			$rail.css({ transition: 'none', transform: 'translateX(' + railX + 'px)' });
+
+		pdDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, dx: 0, dy: 0, vx: 0, vy: 0, axis: null, railX: railX,
+			width: this.offsetWidth || 320, lastX: ev.clientX, lastY: ev.clientY, lastT: ev.timeStamp,
+			ignore: $('.play-deck-layer').is('.pd-exit-shown, .pd-done-shown') };
+		hidePlayDeckReveals(); // a touch anywhere else puts EXIT away
+	});
+
+	$('body').on('pointermove', '.pd-stage', function(e){
+		var ev = e.originalEvent, g = pdDrag;
+		if (! g || ev.pointerId != g.id)
+			return;
+		g.dx = ev.clientX - g.x;
+		g.dy = ev.clientY - g.y;
+		if (! g.axis && Math.hypot(g.dx, g.dy) > 10)
+			g.axis = Math.abs(g.dx) > Math.abs(g.dy) ? 'x' : 'y';
+		var dt = ev.timeStamp - g.lastT;
+		if (dt > 0)
+		{
+			g.vx = (ev.clientX - g.lastX) / dt;
+			g.vy = (ev.clientY - g.lastY) / dt;
+		}
+		g.lastX = ev.clientX;
+		g.lastY = ev.clientY;
+		g.lastT = ev.timeStamp;
+		if (! pdPaint)
+			pdPaint = requestAnimationFrame(pdPaintFrame);
+	});
+
+	$('body').on('pointerup', '.pd-stage', function(e){
+		var g = pdDrag;
+		if (! g || e.originalEvent.pointerId != g.id)
+			return;
+		pdCancelDrag();
+		if (! playDeck)
+			return;
+		var held = e.originalEvent.timeStamp - g.lastT > 100; // a pause before release leaves no flick
+		var move = PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: held ? 0 : g.vx, vy: held ? 0 : g.vy, width: g.width, axis: g.axis,
+			index: playDeck.index, count: playDeck.cards.length + (playDeck.celebrating ? 1 : 0) });
+		if ((g.ignore || playDeck.celebrating) && move != 'next' && move != 'prev') // a touch that only put EXIT or DONE away, or one in the celebration
+			return;
+		if (PD_ACTIONS[move])
+			PD_ACTIONS[move]();
+	});
+
+	$('body').on('pointercancel', '.pd-stage', function(e){
+		if (pdDrag && e.originalEvent.pointerId == pdDrag.id)
+			pdCancelDrag();
+	});
+
+	$('body').on('pointerdown', '.play-deck-layer', function(e){
+		if (! $(e.target).closest('.pd-exit, .pd-done, .pd-stage').length)
+			hidePlayDeckReveals();
+	});
+
+	$('body').on('click', '.pd-exit', function(){
+		closePlayDeck();
+	});
+
+	$('body').on('click', '.pd-done', donePlayDeckCard);
+
+	$(window).on('popstate', function(){
+		if (playDeckPops) { playDeckPops--; return; }
+		if (! playDeckHistory) return;
+		playDeckHistory = false; // Back already took the entry
+		closePlayDeck();
+	});
 
 	// @section Overlay and license popup
 	/*
@@ -3330,7 +3620,7 @@
 	});
 
 	$(window).keydown(function(ev){
-		if (haveOverlay() && ev.keyCode == 27)
+		if (! playDeck && haveOverlay() && ev.keyCode == 27)
 			hideOverlay();
 	});
 
@@ -3683,11 +3973,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=18"></script>
-<script src="js/celebrate.js?v=18"></script>
-<script src="js/ranks.js?v=18"></script>
-<script src="js/levelup.js?v=18"></script>
-<script src="js/xp.js?v=18"></script>
-<script src="js/sync.js?v=18"></script>
+<script src="js/cardmenu.js?v=19"></script>
+<script src="js/celebrate.js?v=19"></script>
+<script src="js/ranks.js?v=19"></script>
+<script src="js/levelup.js?v=19"></script>
+<script src="js/xp.js?v=19"></script>
+<script src="js/sync.js?v=19"></script>
 
 </html>

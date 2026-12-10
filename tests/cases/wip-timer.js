@@ -59,6 +59,15 @@ const { openApp, moveCard, fakeClock, advanceClock } = require('../lib');
         // The one that stayed, then the one back, starting over.
         await shows(before, ['0m 1s', '0m 0s']);
 
+        // Days only from 24 hours (the Cards are at 1s and 0s).
+        const DAY = 24 * 3600 * 1000;
+        await advanceClock(page, DAY - 2000);
+        await shows(before, ['23h 59m 59s', '23h 59m 58s']);
+        await advanceClock(page, 7000);
+        await shows(before, ['1d 0h 0m 6s', '1d 0h 0m 5s']);
+        await advanceClock(page, 14 * DAY);
+        await shows(before, ['15d 0h 0m 6s', '15d 0h 0m 5s']);
+
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
         await app.close();

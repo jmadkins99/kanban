@@ -116,6 +116,10 @@ const SKEW = (3 * 3600 + 25 * 60) * 1000; // 3h 25m
         // Kept through export and import.
         await timerIs(TODO, 'fix the gate', '3h 25m 0s');
 
+        // Past 24 hours the Critical timer stays in plain hours.
+        await advanceClock(page, (25 * 3600 - SKEW / 1000) * 1000);
+        await timerIs(TODO, 'fix the gate', '25h 0m 0s');
+
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
         await app.close();

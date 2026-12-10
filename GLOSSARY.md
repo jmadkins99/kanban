@@ -42,9 +42,11 @@ _Avoid_: Popup, modal, dialog
 
 **Play deck**:
 The WIP List shown full screen one Card at a time, in the List's usual
-order, swiped through so its work is taken one piece at a time. It opens
-from the play button beside the WIP List's title and closes by itself when
-WIP empties.
+order, swiped through so its work is taken one piece at a time. Swiping
+sideways moves between Cards, swiping up offers to move the Card to Done, and
+swiping down offers to close the deck. It opens from the play button beside
+the WIP List's title, starting on the List's top Card, and closes by itself
+when WIP empties.
 _Avoid_: Focus, play mode, swipe view
 
 **Arrival**:
