@@ -160,6 +160,7 @@
 		<div class=list>
 			<div class=head>
 				<div class=text></div>
+				<button type=button class=play-deck aria-label="Play deck"><svg viewBox="0 0 16 16" aria-hidden=true focusable=false><path d="M4 2.5v11l9-5.5z"/></svg></button>
 				<input class=edit spellcheck=false placeholder='Name of the list'>
 				<div class=menu>
 					<a href=# class=teaser>&equiv;</a>
@@ -1409,7 +1410,8 @@
 		$('.wrap .board .list').each(function(){
 			var title = getText($(this).find('.head .text'));
 			$(this).toggleClass('done-list', isDoneTitle(title))
-			       .toggleClass('wip-list',  isWipTitle(title));
+			       .toggleClass('wip-list',  isWipTitle(title))
+			       .toggleClass('has-cards', !! $(this).find('.card').length); // for the play button
 		});
 	}
 
@@ -1626,6 +1628,8 @@
 			});
 		});
 
+		tickPlayDeck(moment.now);
+
 		// Not while editing: moving the Card being edited would end the edit.
 		if (lateUnsorted && ! $('.wrap .board .editing').length)
 		{
@@ -1693,6 +1697,7 @@
 	//
 	function openBoard(board_id)
 	{
+		closePlayDeck(); // a full redraw, so the deck would show stale Cards
 		closeBoard(true);
 
 		NB.board = NB.storage.loadBoard(board_id, null);
@@ -2554,7 +2559,7 @@
 	// And Enter when the focus isn't in one of its inputs or buttons (the
 	// name's Enter is below).
 	$(document).on('keydown', function(ev){
-		if (! $('.wrap .board .card.in-editor').length)
+		if (playDeck || ! $('.wrap .board .card.in-editor').length)
 			return;
 		var tab = ev.keyCode == 9 && ! (ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey);
 		if (ev.keyCode != 27 && ! tab && ! (ev.keyCode == 13 && ! $(ev.target).is(':input')))
@@ -2695,6 +2700,85 @@
 		if (brand_new && $item.hasClass('list'))
 			addCard($item);
 	}
+
+	// @section Play deck
+	/*
+	 *	The Play deck: a WIP List's Cards one at a time, full screen. The layer
+	 *	sits on <body>, outside .wrap, so the Card menu never attaches inside
+	 *	it. It holds only its List and the position shown, in memory; any full
+	 *	board redraw closes it (openBoard). Back closes it, as it closes the
+	 *	Card editor.
+	 */
+	var playDeck = null;        // { list, index } while open
+	var playDeckHistory = false; // an entry it pushed
+	var playDeckPops = 0;        // popstates of entries it took back itself
+
+	function openPlayDeck($list)
+	{
+		if (playDeck || ! $list.find('.card').length)
+			return;
+		playDeck = { list: $list[0], index: 0 };
+		$('<div class=play-deck-layer role=dialog aria-modal=true aria-label="Play deck" tabindex=-1>' +
+			'<div class=pd-stage><div class=pd-rail><div class=pd-slot></div></div></div>' +
+			'<div class=pd-count></div></div>').appendTo('body').focus();
+		showPlayDeckCard();
+
+		if (window.history && history.pushState)
+		{
+			history.pushState({ playDeck: true }, '');
+			playDeckHistory = true;
+		}
+	}
+
+	function closePlayDeck()
+	{
+		if (! playDeck)
+			return;
+		playDeck = null;
+		$('.play-deck-layer').remove();
+
+		if (playDeckHistory)
+		{
+			playDeckHistory = false;
+			playDeckPops++;
+			history.back();
+		}
+	}
+
+	// Fills the slot with the Card at the deck's position and the "N of M" line.
+	function showPlayDeckCard()
+	{
+		var $cards = $(playDeck.list).find('.card');
+		var $card = $cards.eq(playDeck.index);
+		var badge = Priority.badge(Priority.of(cardMeta($card)));
+		$('.pd-slot').empty().append(
+			$('<div class=pd-card>').append(
+				$('<span class=pd-prio role=img>').attr(badge.attrs).html(badge.icon),
+				$('<span class=pd-timer>'),
+				$('<div class=pd-name>').text(getText($card.find('.text')))));
+		$('.pd-count').text((playDeck.index + 1) + ' of ' + $cards.length);
+		tickPlayDeck(Date.now());
+	}
+
+	function tickPlayDeck(now)
+	{
+		if (! playDeck)
+			return;
+		var m = cardMeta($(playDeck.list).find('.card').eq(playDeck.index));
+		$('.pd-timer').text(m.wip ? formatTimer(now - m.wip, true) : '');
+	}
+
+	$('.wrap').on('click', '.board .play-deck', function(){
+		openPlayDeck($(this).closest('.list'));
+		return false;
+	});
+
+	$(window).on('popstate', function(){
+		if (playDeckPops) { playDeckPops--; return; }
+		if (! playDeckHistory) return;
+		playDeckHistory = false; // Back already took the entry
+		closePlayDeck();
+	});
 
 	// @section Overlay and license popup
 	/*
@@ -3334,7 +3418,7 @@
 	});
 
 	$(window).keydown(function(ev){
-		if (haveOverlay() && ev.keyCode == 27)
+		if (! playDeck && haveOverlay() && ev.keyCode == 27)
 			hideOverlay();
 	});
 
