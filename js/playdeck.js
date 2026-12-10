@@ -1,6 +1,8 @@
 /* The Play deck module: decides what a drag in the Play deck means. It never
  * touches the page or reads the clock. Needs no other module. The rules and
- * numbers are ported from gym-tracker's swipe rail.
+ * numbers are ported from gym-tracker's swipe rail, with one deliberate
+ * difference: gym-tracker takes a sideways flick by its speed alone, while
+ * here a flick must also move the same way as the drag (see commits()).
  *
  *   drag = { axis, dx, dy, vx, vy, width, index, count }
  *     axis     'x' or 'y': the axis the caller locked once the drag moved over
