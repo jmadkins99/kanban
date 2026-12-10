@@ -96,6 +96,49 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             assert.strictEqual(await layer(), 1, 'still open');
             assert.strictEqual(await page.evaluate(() => $('.pd-name').text() + $('.pd-count').text() + $('.play-deck-layer .cm-panel').length + NB.board.revision), LONG + '1 of 3' + '0' + rev);
 
+            // A real drag down past the threshold reveals EXIT, a short slow one springs back.
+            const exitShown = () => page.evaluate(() => $('.play-deck-layer').hasClass('pd-exit-shown') && getComputedStyle($('.pd-exit')[0]).visibility == 'visible');
+            const drag = async (dy, pause, steps = 6) => {
+                const [x, y] = await page.evaluate(() => { const r = $('.pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+                await page.mouse.move(x, y);
+                await page.mouse.down();
+                for (let i = 1; i <= steps; i++) { await page.mouse.move(x, y + dy * i / steps); await sleep(pause); }
+                await page.mouse.up();
+                await sleep(450);
+            };
+            await drag(30, 60);
+            assert.ok(!await exitShown(), 'a short slow drag reveals nothing');
+            assert.deepStrictEqual(await page.evaluate(() => [$('.pd-slot')[0].style.transform, $('.pd-slot')[0].getBoundingClientRect().top - $('.pd-stage')[0].getBoundingClientRect().top]), ['', 0], 'and the Card springs back');
+            await drag(100, 60);
+            assert.ok(await exitShown(), 'a drag down past the threshold reveals EXIT');
+            const pos = await page.evaluate(() => { const e = $('.pd-exit')[0].getBoundingClientRect(), c = $('.pd-card')[0].getBoundingClientRect(); return { above: e.bottom <= c.top + 1, txt: $('.pd-exit').text(), font: getComputedStyle($('.pd-exit')[0]).fontWeight + getComputedStyle($('.pd-exit')[0]).fontSize }; });
+            assert.ok(pos.above && pos.txt == 'EXIT' && pos.font == '60014px', 'EXIT sits above the Card ' + JSON.stringify(pos));
+            assert.strictEqual(await layer(), 1, 'revealing never closes');
+
+            // Dragging back up hides it, and so does a tap elsewhere, neither closes.
+            await drag(-100, 60);
+            assert.ok(!await exitShown(), 'a drag back up hides EXIT');
+            await drag(100, 60);
+            assert.ok(await exitShown());
+            await page.evaluate(() => $('.play-deck-layer')[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+            await sleep(300);
+            assert.ok(!await exitShown() && await layer() == 1, 'a tap elsewhere hides EXIT');
+            await drag(100, 60);
+            const [px, py] = await page.evaluate(() => { const r = $('.pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+            if (kind == 'phone') await page.touchscreen.tap(px, py); else await page.mouse.click(px, py);
+            await sleep(300);
+            assert.ok(!await exitShown() && await layer() == 1, 'a tap on the Card hides EXIT');
+
+            // Tapping EXIT closes the deck and leaves no extra entry.
+            await drag(100, 60);
+            assert.ok(await exitShown());
+            await tap('.pd-exit');
+            await gone();
+            assert.strictEqual(await entry(), before, 'EXIT took its entry back');
+            assert.strictEqual(await page.evaluate(() => $('.wrap .board').length), 1, 'the board is as it was');
+            await tap('.wrap .board .list:nth-child(3) .head .play-deck');
+            await page.waitForFunction(() => $('.play-deck-layer:visible').length);
+
             // Back closes it and leaves no entry behind.
             assert.ok(await stateIsDeck() && await entry() == before + 1, 'opening pushes an entry');
             await page.evaluate(() => history.back());

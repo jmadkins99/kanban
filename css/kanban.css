@@ -1934,17 +1934,57 @@ button {
 	overflow: hidden;
 	user-select: none;
 	-webkit-user-select: none;
+	touch-action: none; /* otherwise the browser pans the page */
 }
 
 .pd-rail {
 	position: absolute;
 	inset: 0;
+	transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pd-slot {
 	position: absolute;
 	inset: 0;
 	display: flex;
+	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* EXIT: a quiet outline button above the Card, in gym-tracker's .log-btn font,
+   which DONE will use. Swiping down shows it and pushes the Card down. */
+.pd-exit {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top, 0px));
+	left: 50%;
+	transform: translateX(-50%);
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 366px;
+	padding: 12px;
+	border: 1px solid var(--accent-muted);
+	border-radius: 8px;
+	background: none;
+	color: #b8b8d0;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity 0.2s, visibility 0.2s;
+}
+
+.pd-exit:active {
+	transform: translateX(-50%) scale(0.98);
+}
+
+.pd-exit-shown .pd-exit {
+	opacity: 1;
+	visibility: visible;
+}
+
+.pd-exit-shown .pd-slot {
+	transform: translateY(64px);
 }
 
 /* gym-tracker's card */
