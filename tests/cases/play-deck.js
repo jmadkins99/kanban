@@ -64,9 +64,9 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
 
             // The top Card, whole.
             const shown = await page.evaluate(() => ({
-                name: $('.pd-name').text(), count: $('.pd-count').text(), prio: !!$('.pd-prio svg.prio-critical').length,
-                label: $('.pd-prio').attr('aria-label'), timer: $('.pd-timer').text(),
-                fits: (() => { const a = $('.pd-name')[0].getBoundingClientRect(), b = $('.pd-card')[0].getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; })(),
+                name: $('.pd-active .pd-name').text(), count: $('.pd-count').text(), prio: !!$('.pd-active .pd-prio svg.prio-critical').length,
+                label: $('.pd-active .pd-prio').attr('aria-label'), timer: $('.pd-active .pd-timer').text(),
+                fits: (() => { const a = $('.pd-active .pd-name')[0].getBoundingClientRect(), b = $('.pd-active .pd-card')[0].getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; })(),
             }));
             assert.strictEqual(shown.name, LONG, 'the whole Name');
             assert.ok(shown.fits, 'the whole Name is on the Card');
@@ -79,7 +79,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 const vw = innerWidth, vh = innerHeight, L = $('.play-deck-layer')[0], out = [];
                 for (let x = 1; x < vw; x += vw / 8) for (let y = 1; y < vh; y += vh / 8)
                     if (!L.contains(document.elementFromPoint(x, y))) out.push([x, y]);
-                const c = $('.pd-card')[0].getBoundingClientRect(), r = L.getBoundingClientRect();
+                const c = $('.pd-active .pd-card')[0].getBoundingClientRect(), r = L.getBoundingClientRect();
                 return { out, vw, bg: getComputedStyle(L).backgroundColor, card: c.width, mid: c.left + c.width / 2, full: r.width == vw && r.height == vh, outside: !$('.wrap').find(L).length };
             });
             assert.deepStrictEqual(look.out, [], 'the layer covers the whole screen');
@@ -90,16 +90,16 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
 
             // A tap on the Card does nothing, and no Card menu comes.
             const rev = await page.evaluate(() => NB.board.revision);
-            const c = await page.evaluate(() => { const r = $('.pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            const c = await page.evaluate(() => { const r = $('.pd-active .pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
             if (kind == 'phone') await page.touchscreen.tap(c[0], c[1]); else await page.mouse.click(c[0], c[1]);
             await sleep(450);
             assert.strictEqual(await layer(), 1, 'still open');
-            assert.strictEqual(await page.evaluate(() => $('.pd-name').text() + $('.pd-count').text() + $('.play-deck-layer .cm-panel').length + NB.board.revision), LONG + '1 of 3' + '0' + rev);
+            assert.strictEqual(await page.evaluate(() => $('.pd-active .pd-name').text() + $('.pd-count').text() + $('.play-deck-layer .cm-panel').length + NB.board.revision), LONG + '1 of 3' + '0' + rev);
 
             // A real drag down past the threshold reveals EXIT, a short slow one springs back.
             const exitShown = () => page.evaluate(() => $('.play-deck-layer').hasClass('pd-exit-shown') && getComputedStyle($('.pd-exit')[0]).visibility == 'visible');
             const drag = async (dy, pause, steps = 6) => {
-                const [x, y] = await page.evaluate(() => { const r = $('.pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+                const [x, y] = await page.evaluate(() => { const r = $('.pd-active .pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
                 await page.mouse.move(x, y);
                 await page.mouse.down();
                 for (let i = 1; i <= steps; i++) { await page.mouse.move(x, y + dy * i / steps); await sleep(pause); }
@@ -108,10 +108,10 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             };
             await drag(30, 60);
             assert.ok(!await exitShown(), 'a short slow drag reveals nothing');
-            assert.deepStrictEqual(await page.evaluate(() => [$('.pd-slot')[0].style.transform, $('.pd-slot')[0].getBoundingClientRect().top - $('.pd-stage')[0].getBoundingClientRect().top]), ['', 0], 'and the Card springs back');
+            assert.deepStrictEqual(await page.evaluate(() => [$('.pd-slot.pd-active')[0].style.transform, $('.pd-slot.pd-active')[0].getBoundingClientRect().top - $('.pd-stage')[0].getBoundingClientRect().top]), ['', 0], 'and the Card springs back');
             await drag(100, 60);
             assert.ok(await exitShown(), 'a drag down past the threshold reveals EXIT');
-            const pos = await page.evaluate(() => { const e = $('.pd-exit')[0].getBoundingClientRect(), c = $('.pd-card')[0].getBoundingClientRect(); return { above: e.bottom <= c.top + 1, txt: $('.pd-exit').text(), font: getComputedStyle($('.pd-exit')[0]).fontWeight + getComputedStyle($('.pd-exit')[0]).fontSize }; });
+            const pos = await page.evaluate(() => { const e = $('.pd-exit')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(); return { above: e.bottom <= c.top + 1, txt: $('.pd-exit').text(), font: getComputedStyle($('.pd-exit')[0]).fontWeight + getComputedStyle($('.pd-exit')[0]).fontSize }; });
             assert.ok(pos.above && pos.txt == 'EXIT' && pos.font == '60014px', 'EXIT sits above the Card ' + JSON.stringify(pos));
             assert.strictEqual(await layer(), 1, 'revealing never closes');
 
@@ -124,10 +124,48 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             await sleep(300);
             assert.ok(!await exitShown() && await layer() == 1, 'a tap elsewhere hides EXIT');
             await drag(100, 60);
-            const [px, py] = await page.evaluate(() => { const r = $('.pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+            const [px, py] = await page.evaluate(() => { const r = $('.pd-active .pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
             if (kind == 'phone') await page.touchscreen.tap(px, py); else await page.mouse.click(px, py);
             await sleep(300);
             assert.ok(!await exitShown() && await layer() == 1, 'a tap on the Card hides EXIT');
+
+            // Real sideways drags: left is next, right is previous, the ends spring back.
+            const swipe = async (dx, wait = 450) => {
+                const [x, y] = await page.evaluate(() => { const r = $('.pd-stage')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+                await page.mouse.move(x, y);
+                await page.mouse.down();
+                for (let i = 1; i <= 6; i++) { await page.mouse.move(x + dx * i / 6, y); await sleep(20); }
+                await page.mouse.up();
+                await sleep(wait);
+            };
+            const at = () => page.evaluate(() => ({ count: $('.pd-count').text(), name: $('.pd-active .pd-name').text(),
+                home: Math.round($('.pd-active')[0].getBoundingClientRect().left - $('.pd-stage')[0].getBoundingClientRect().left), rail: $('.pd-rail')[0].style.transform,
+                slots: $('.pd-slot').length }));
+            await swipe(-150);
+            let s = await at();
+            assert.strictEqual(s.count, '2 of 3', 'a drag left shows the next Card');
+            assert.notStrictEqual(s.name, LONG);
+            assert.ok(s.home == 0 && s.rail == '', 'the rail has slid home ' + JSON.stringify(s));
+            const second = s.name;
+            await swipe(150);
+            s = await at();
+            assert.ok(s.count == '1 of 3' && s.name == LONG, 'a drag right goes back');
+            await swipe(150);
+            s = await at();
+            assert.ok(s.count == '1 of 3' && s.name == LONG && s.home == 0 && s.rail == '', 'a drag right on the first Card springs back ' + JSON.stringify(s));
+            await swipe(-150, 0);
+            await swipe(-150, 0);
+            await sleep(450);
+            s = await at();
+            assert.ok(s.count == '3 of 3' && s.name != second && s.home == 0, 'two quick swipes move two Cards ' + JSON.stringify(s));
+            await swipe(-150);
+            s = await at();
+            assert.ok(s.count == '3 of 3' && s.home == 0 && s.rail == '', 'a drag left on the last Card springs back ' + JSON.stringify(s));
+            await swipe(150);
+            await drag(100, 60);
+            assert.ok(await exitShown(), 'EXIT revealed on the second Card');
+            await swipe(150);
+            assert.ok(!await exitShown() && (await at()).count == '1 of 3', 'moving hides EXIT');
 
             // Tapping EXIT closes the deck and leaves no extra entry.
             await drag(100, 60);
@@ -175,7 +213,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
 
         // Its timer counts days like the board's.
         await advanceClock(page, 25 * 3600 * 1000);
-        await page.waitForFunction(() => $('.pd-timer').text() == '1d 1h 0m 0s');
+        await page.waitForFunction(() => $('.pd-active .pd-timer').text() == '1d 1h 0m 0s');
         await app.reload();
         assert.strictEqual(await layer(), 0, 'a reload lands on the board');
 

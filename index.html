@@ -2709,6 +2709,8 @@
 	 *	board redraw closes it (openBoard). Back closes it, as it closes the
 	 *	Card editor.
 	 */
+	var PD_GAP = 14;            // px between neighbouring Cards on the rail, as --deck-gap in gym-tracker
+	var pdRailFrame = 0;
 	var playDeck = null;        // { list, index } while open
 	var playDeckHistory = false; // an entry it pushed
 	var playDeckPops = 0;        // popstates of entries it took back itself
@@ -2719,7 +2721,7 @@
 			return;
 		playDeck = { list: $list[0], index: 0 };
 		$('<div class=play-deck-layer role=dialog aria-modal=true aria-label="Play deck" tabindex=-1>' +
-			'<div class=pd-stage><div class=pd-rail><div class=pd-slot></div></div></div>' +
+			'<div class=pd-stage><div class=pd-rail></div></div>' +
 			'<button type=button class=pd-exit>EXIT</button>' +
 			'<div class=pd-count></div></div>').appendTo('body').focus();
 		showPlayDeckCard();
@@ -2747,27 +2749,61 @@
 		}
 	}
 
-	// Fills the slot with the Card at the deck's position and the "N of M" line.
-	function showPlayDeckCard()
+	// Builds the slots for the Card at the deck's position and its neighbours (the
+	// rail holds just those three, so there's no wrap-around) and the "N of M"
+	// line. With dir (1 for next, -1 for previous) the rail commits at once, then
+	// travels home from where the eye last saw it, so a second swipe is never dropped.
+	function showPlayDeckCard(dir)
 	{
-		var $cards = $(playDeck.list).find('.card');
-		var $card = $cards.eq(playDeck.index);
-		var badge = Priority.badge(Priority.of(cardMeta($card)));
-		$('.pd-slot').empty().append(
-			$('<div class=pd-card>').append(
-				$('<span class=pd-prio role=img>').attr(badge.attrs).html(badge.icon),
-				$('<span class=pd-timer>'),
-				$('<div class=pd-name>').text(getText($card.find('.text')))));
-		$('.pd-count').text((playDeck.index + 1) + ' of ' + $cards.length);
+		var n = $(playDeck.list).find('.card').length;
+		var $rail = $('.pd-rail').empty();
+		for (var k = -1; k <= 1; k++)
+		{
+			var i = playDeck.index + k;
+			if (i < 0 || i >= n)
+				continue;
+			$('<div class=pd-slot>').attr('data-i', i).toggleClass('pd-active', k == 0)
+				.css('left', 'calc((100% + ' + PD_GAP + 'px) * ' + k + ')')
+				.attr('aria-hidden', k ? 'true' : null)
+				.append($('<div class=pd-card>').append(
+					$('<span class=pd-prio role=img>'), $('<span class=pd-timer>'), $('<div class=pd-name>')))
+				.appendTo($rail);
+		}
+		$('.pd-slot').each(function(){
+			var $card = $(playDeck.list).find('.card').eq($(this).attr('data-i'));
+			var badge = Priority.badge(Priority.of(cardMeta($card)));
+			$(this).find('.pd-prio').attr(badge.attrs).html(badge.icon);
+			$(this).find('.pd-name').text(getText($card.find('.text')));
+		});
+		$('.pd-count').text((playDeck.index + 1) + ' of ' + n);
 		tickPlayDeck(Date.now());
+
+		cancelAnimationFrame(pdRailFrame);
+		if (! dir)
+			return;
+		$rail.css({ transition: 'none', transform: 'translateX(' + dir * ($('.pd-stage')[0].offsetWidth + PD_GAP) + 'px)' });
+		pdRailFrame = requestAnimationFrame(function(){ // two frames, or the offset and the transition land together and nothing moves
+			pdRailFrame = requestAnimationFrame(function(){
+				$rail.css({ transition: '', transform: '' });
+			});
+		});
+	}
+
+	function movePlayDeck(delta)
+	{
+		playDeck.index += delta;
+		hidePlayDeckExit();
+		showPlayDeckCard(delta);
 	}
 
 	function tickPlayDeck(now)
 	{
 		if (! playDeck)
 			return;
-		var m = cardMeta($(playDeck.list).find('.card').eq(playDeck.index));
-		$('.pd-timer').text(m.wip ? formatTimer(now - m.wip, true) : '');
+		$('.pd-slot').each(function(){
+			var m = cardMeta($(playDeck.list).find('.card').eq($(this).attr('data-i')));
+			$(this).find('.pd-timer').text(m.wip ? formatTimer(now - m.wip, true) : '');
+		});
 	}
 
 	$('.wrap').on('click', '.board .play-deck', function(){
@@ -2780,9 +2816,9 @@
 	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
 	 *	gym-tracker's swipe rail. The Card follows it (down damped) and
 	 *	PlayDeck.gesture says what a release means; PD_ACTIONS maps each result
-	 *	to what it does. Only exit does something yet.
+	 *	to what it does. Only next, prev and exit do something yet.
 	 */
-	var PD_ACTIONS = { exit: revealPlayDeckExit };
+	var PD_ACTIONS = { next: function(){ movePlayDeck(1); }, prev: function(){ movePlayDeck(-1); }, exit: revealPlayDeckExit };
 	var pdDrag = null, pdPaint = 0;
 
 	function revealPlayDeckExit() { $('.play-deck-layer').addClass('pd-exit-shown'); }
@@ -2791,7 +2827,7 @@
 	// Hand the dragged nodes back to the stylesheet, so a release never leaves a transform behind.
 	function pdRest()
 	{
-		$('.pd-rail, .pd-slot').css({ transform: '', transition: '' });
+		$('.pd-rail, .pd-slot.pd-active').css({ transform: '', transition: '' });
 	}
 
 	function pdPaintFrame()
@@ -2802,7 +2838,7 @@
 		if (pdDrag.axis == 'x')
 			$('.pd-rail').css({ transition: 'none', transform: 'translateX(' + pdDrag.dx + 'px)' });
 		else
-			$('.pd-slot').css({ transition: 'none', transform: 'translateY(' + (pdDrag.dy < 0 ? pdDrag.dy : pdDrag.dy * 0.2) + 'px)' });
+			$('.pd-slot.pd-active').css({ transition: 'none', transform: 'translateY(' + (pdDrag.dy < 0 ? pdDrag.dy : pdDrag.dy * 0.2) + 'px)' });
 	}
 
 	$('body').on('pointerdown', '.pd-stage', function(e){
@@ -2841,12 +2877,14 @@
 		cancelAnimationFrame(pdPaint);
 		pdPaint = 0;
 		pdRest();
-		if (! g || g.ignore || ! playDeck)
+		if (! g || ! playDeck)
 			return;
-		var act = PD_ACTIONS[PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: g.vx, vy: g.vy, width: g.width,
-			index: playDeck.index, count: $(playDeck.list).find('.card').length })];
-		if (act)
-			act();
+		var move = PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: g.vx, vy: g.vy, width: g.width,
+			index: playDeck.index, count: $(playDeck.list).find('.card').length });
+		if (g.ignore && move != 'next' && move != 'prev') // a touch that only put EXIT away
+			return;
+		if (PD_ACTIONS[move])
+			PD_ACTIONS[move]();
 	});
 
 	$('body').on('pointerdown', '.play-deck-layer', function(e){
