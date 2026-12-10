@@ -2053,6 +2053,7 @@ button {
 		linear-gradient(180deg, #12121f 0%, #0b0b16 100%);
 	box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
 	overflow: auto;
+	touch-action: none; /* a long Name scrolls this box, so the stage's own setting never reaches a finger on it */
 }
 
 .pd-name {
