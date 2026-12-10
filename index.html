@@ -1579,13 +1579,14 @@
 
 	// A card was just moved to another list; call before saving. One that
 	// arrived in Done from another list earns its XP and gets celebrated.
-	function cardMoved($card, fromDone)
+	// With `$shown`, the celebration plays on that element instead of the Card (the Play deck's).
+	function cardMoved($card, fromDone, $shown)
 	{
 		if (fromDone || ! $card.closest('.list').hasClass('done-list'))
 			return;
 
 		var xp = XP.award(cardMeta($card));
-		if (window.Celebrate) Celebrate.done($card[0], xp);
+		if (window.Celebrate) Celebrate.done(($shown || $card)[0], xp);
 	}
 
 	// gym-tracker's clock face: 0m 7s, 4m 12s, 1h 2m 3s. With `days` (the WIP
@@ -2723,6 +2724,7 @@
 		$('<div class=play-deck-layer role=dialog aria-modal=true aria-label="Play deck" tabindex=-1>' +
 			'<div class=pd-stage><div class=pd-rail></div></div>' +
 			'<button type=button class=pd-exit>EXIT</button>' +
+			'<button type=button class=pd-done>DONE</button>' +
 			'<div class=pd-count></div></div>').appendTo('body').focus();
 		showPlayDeckCard();
 
@@ -2737,6 +2739,7 @@
 	{
 		if (! playDeck)
 			return;
+		clearTimeout(playDeck.landing);
 		playDeck = null;
 		$('.play-deck-layer').remove();
 		cancelAnimationFrame(pdPaint);
@@ -2791,14 +2794,21 @@
 
 	function movePlayDeck(delta)
 	{
-		playDeck.index += delta;
-		hidePlayDeckExit();
+		if (playDeck.landing) // moving on during the celebration: the Card after the finished one is now at its position
+		{
+			clearTimeout(playDeck.landing);
+			playDeck.landing = 0;
+			playDeck.index -= delta > 0 ? 0 : 1;
+		}
+		else
+			playDeck.index += delta;
+		hidePlayDeckReveals();
 		showPlayDeckCard(delta);
 	}
 
 	function tickPlayDeck(now)
 	{
-		if (! playDeck)
+		if (! playDeck || playDeck.landing)
 			return;
 		$('.pd-slot').each(function(){
 			var m = cardMeta($(playDeck.list).find('.card').eq($(this).attr('data-i')));
@@ -2816,13 +2826,42 @@
 	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
 	 *	gym-tracker's swipe rail. The Card follows it (down damped) and
 	 *	PlayDeck.gesture says what a release means; PD_ACTIONS maps each result
-	 *	to what it does. Only next, prev and exit do something yet.
+	 *	to what it does. Up and down only reveal DONE and EXIT.
 	 */
-	var PD_ACTIONS = { next: function(){ movePlayDeck(1); }, prev: function(){ movePlayDeck(-1); }, exit: revealPlayDeckExit };
+	var PD_ACTIONS = { next: function(){ movePlayDeck(1); }, prev: function(){ movePlayDeck(-1); }, exit: revealPlayDeckExit, done: revealPlayDeckDone };
 	var pdDrag = null, pdPaint = 0;
 
-	function revealPlayDeckExit() { $('.play-deck-layer').addClass('pd-exit-shown'); }
-	function hidePlayDeckExit() { $('.play-deck-layer').removeClass('pd-exit-shown'); }
+	// One of DONE and EXIT shows at a time.
+	function revealPlayDeckExit() { $('.play-deck-layer').removeClass('pd-done-shown').addClass('pd-exit-shown'); }
+	function revealPlayDeckDone() { $('.play-deck-layer').removeClass('pd-exit-shown').addClass('pd-done-shown'); }
+	function hidePlayDeckReveals() { $('.play-deck-layer').removeClass('pd-exit-shown pd-done-shown'); }
+
+	// DONE: the Card goes to Done as the board's Card menu sends it, celebrated on
+	// the deck's Card; after the celebration the deck lands on PlayDeck.landing's
+	// position, or closes when WIP is empty.
+	function donePlayDeckCard()
+	{
+		var $card = $(playDeck.list).find('.card').eq(playDeck.index);
+		var $to = $('.wrap .board .list.done-list').first();
+		if (playDeck.landing || ! $card.length || ! $to.length)
+			return;
+		var d = playDeck, count = $(d.list).find('.card').length;
+		hidePlayDeckReveals();
+		moveCardTo($card, $to);
+		applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
+		cardMoved($card, false, $('.pd-active .pd-card'));
+		saveBoard();
+		d.landing = setTimeout(function(){
+			if (playDeck !== d)
+				return;
+			d.landing = 0;
+			var to = PlayDeck.landing(d.index, count);
+			if (to == 'closed')
+				return closePlayDeck();
+			d.index = to;
+			showPlayDeckCard();
+		}, 2000);
+	}
 
 	// Hand the dragged nodes back to the stylesheet, so a release never leaves a transform behind.
 	function pdRest()
@@ -2846,8 +2885,8 @@
 		this.setPointerCapture(ev.pointerId);
 		pdDrag = { x: ev.clientX, y: ev.clientY, dx: 0, dy: 0, vx: 0, vy: 0, axis: null,
 			width: this.offsetWidth || 320, lastX: ev.clientX, lastY: ev.clientY, lastT: ev.timeStamp,
-			ignore: $('.play-deck-layer').hasClass('pd-exit-shown') };
-		hidePlayDeckExit(); // a touch anywhere else puts EXIT away
+			ignore: $('.play-deck-layer').is('.pd-exit-shown, .pd-done-shown') };
+		hidePlayDeckReveals(); // a touch anywhere else puts EXIT away
 	});
 
 	$('body').on('pointermove', '.pd-stage', function(e){
@@ -2880,21 +2919,23 @@
 		if (! g || ! playDeck)
 			return;
 		var move = PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: g.vx, vy: g.vy, width: g.width,
-			index: playDeck.index, count: $(playDeck.list).find('.card').length });
-		if (g.ignore && move != 'next' && move != 'prev') // a touch that only put EXIT away
+			index: playDeck.index, count: $(playDeck.list).find('.card').length + (playDeck.landing ? 1 : 0) });
+		if ((g.ignore || playDeck.landing) && move != 'next' && move != 'prev') // a touch that only put EXIT or DONE away, or one in the celebration
 			return;
 		if (PD_ACTIONS[move])
 			PD_ACTIONS[move]();
 	});
 
 	$('body').on('pointerdown', '.play-deck-layer', function(e){
-		if (! $(e.target).closest('.pd-exit, .pd-stage').length)
-			hidePlayDeckExit();
+		if (! $(e.target).closest('.pd-exit, .pd-done, .pd-stage').length)
+			hidePlayDeckReveals();
 	});
 
 	$('body').on('click', '.pd-exit', function(){
 		closePlayDeck();
 	});
+
+	$('body').on('click', '.pd-done', donePlayDeckCard);
 
 	$(window).on('popstate', function(){
 		if (playDeckPops) { playDeckPops--; return; }

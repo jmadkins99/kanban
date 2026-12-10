@@ -2,7 +2,7 @@
 // means. Each row is one call of PlayDeck.gesture, run inside the loaded page:
 // a drag's sideways and vertical movement (px), its speed (px/ms), the stage
 // width, the current position and the Card count, and the answer it gives
-// ('-' for nothing). On a 400px stage 18% is 72px.
+// ('-' for nothing). Landing rows call PlayDeck.landing the same way. On a 400px stage 18% is 72px.
 const assert = require('assert');
 const { openApp, sleep } = require('../lib');
 
@@ -43,6 +43,15 @@ const ROWS = [
     ['exit works on the first Card', drag({ dy: 100, index: 0 }), 'exit'],
 ];
 
+// Landing: [what it shows, finished position, Cards before it left, expected]
+const LANDING = [
+    ['from the middle: the same position, now the Card that was after', 2, 5, '2'],
+    ['from the first of several: the same position', 0, 3, '0'],
+    ['from the last position: the previous one', 4, 5, '3'],
+    ['from the last of two: the first', 1, 2, '0'],
+    ['the only Card: closed', 0, 1, 'closed'],
+];
+
 (async () => {
     const app = await openApp(null, { demo: false });
     const { page } = app;
@@ -51,6 +60,11 @@ const ROWS = [
     try {
         for (const [label, input, expected] of ROWS) {
             const got = await page.evaluate((d) => PlayDeck.gesture(d) || '-', input);
+            assert.strictEqual(got, expected, label);
+        }
+
+        for (const [label, index, count, expected] of LANDING) {
+            const got = await page.evaluate((i, n) => String(PlayDeck.landing(i, n)), index, count);
             assert.strictEqual(got, expected, label);
         }
 
