@@ -1945,7 +1945,9 @@ button {
 
 .pd-slot {
 	position: absolute;
-	inset: 0;
+	top: 0;
+	bottom: 0;
+	width: 100%;
 	display: flex;
 	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1983,7 +1985,7 @@ button {
 	visibility: visible;
 }
 
-.pd-exit-shown .pd-slot {
+.pd-exit-shown .pd-slot.pd-active {
 	transform: translateY(64px);
 }
 
