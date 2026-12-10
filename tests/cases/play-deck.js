@@ -1,0 +1,144 @@
+// The Play deck: a play button just right of a WIP List's title, on WIP Lists
+// only and hidden while the List is empty, opens a full-screen layer showing
+// the List's top Card (whole Name, Priority icon, live WIP timer, "1 of M")
+// and nothing else of the board. A tap on the Card does nothing. Back closes
+// the deck without leaving an entry behind, a board redraw (as a remote sync
+// does) closes it, and a reload lands on the board. The board's keys don't
+// act while it's open. Checked on a phone and on a desktop screen.
+// Cards are saved as `notes`, Nullboard's name, so old boards, History days and export files load without a migration.
+const assert = require('assert');
+const { openApp, moveCard, sleep, fakeClock, advanceClock } = require('../lib');
+
+const LONG = 'A very long Card name that must be shown whole, never cut to two lines: ' + 'word '.repeat(30).trim();
+
+(async () => {
+    const app = await openApp(fakeClock('2028-11-15 10:00', { freeze: true }));
+    const { page } = app;
+    await page.setViewport({ width: 1280, height: 800 });
+    await sleep(300);
+
+    const listButtons = () => page.evaluate(() => $('.wrap .board .list').toArray().map((l) => $(l).find('.head .play-deck').is(':visible')));
+    const layer = () => page.evaluate(() => $('.play-deck-layer:visible').length);
+    const entry = () => page.evaluate(() => navigation.currentEntry.index);
+    const stateIsDeck = () => page.evaluate(() => !!(history.state && history.state.playDeck));
+    const gone = () => page.waitForFunction(() => !$('.play-deck-layer').length && !(history.state && history.state.playDeck));
+
+    try {
+        // The button is on the WIP List only, hidden while it's empty.
+        await page.evaluate(() => { setText($('.wrap .board .list').eq(2).find('.head .text'), 'WiP'); saveBoard(); });
+        assert.deepStrictEqual(await listButtons(), [false, false, true], 'only WIP, with Cards, shows it');
+        const n = await page.evaluate(() => $('.wrap .board .list').eq(2).find('.card').length);
+        for (let i = 0; i < n; i++) await moveCard(page, 2, 0, -1);
+        assert.deepStrictEqual(await listButtons(), [false, false, false], 'hidden while WIP is empty');
+        for (let i = 0; i < 3; i++) await moveCard(page, 1, 0, 1);
+        assert.deepStrictEqual(await listButtons(), [false, false, true], 'appears when a Card enters');
+
+        // The button is a real one named "Play deck", right of the title, in the day's accent.
+        const btn = await page.evaluate(() => {
+            const b = $('.wrap .board .list').eq(2).find('.head .play-deck')[0];
+            const t = $(b).siblings('.text')[0].getBoundingClientRect(), r = b.getBoundingClientRect();
+            return { tag: b.tagName, name: b.getAttribute('aria-label'), svg: !!b.querySelector('svg path'),
+                after: r.left >= t.right - 1, near: r.left - t.right < 30, color: getComputedStyle(b).color,
+                accent: (() => { const p = document.createElement('i'); p.style.color = 'var(--accent-hi)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })() };
+        });
+        assert.strictEqual(btn.tag, 'BUTTON');
+        assert.strictEqual(btn.name, 'Play deck');
+        assert.ok(btn.svg && btn.after && btn.near, 'an SVG triangle just right of the title ' + JSON.stringify(btn));
+        assert.strictEqual(btn.color, btn.accent, 'in the day\'s accent');
+
+        // The top Card of WIP: a long Name and a Critical Priority, so it ranks first.
+        await page.evaluate((long) => {
+            const c = $('.wrap .board .list').eq(2).find('.card').last();
+            setText(c.find('.text'), long);
+            setPriority(c, 'critical');
+            saveBoard();
+        }, LONG);
+        const top = await page.evaluate(() => $('.wrap .board .list').eq(2).find('.card').first().find('.text').attr('_text'));
+        assert.strictEqual(top, LONG, 'the Critical Card is first');
+
+        const deckAt = async (kind) => {
+            const tap = kind == 'phone' ? (sel) => page.tap(sel) : (sel) => page.click(sel);
+            const before = await entry();
+            await tap('.wrap .board .list:nth-child(3) .head .play-deck');
+            await page.waitForFunction(() => $('.play-deck-layer:visible').length);
+
+            // The top Card, whole.
+            const shown = await page.evaluate(() => ({
+                name: $('.pd-name').text(), count: $('.pd-count').text(), prio: !!$('.pd-prio svg.prio-critical').length,
+                label: $('.pd-prio').attr('aria-label'), timer: $('.pd-timer').text(),
+                fits: (() => { const a = $('.pd-name')[0].getBoundingClientRect(), b = $('.pd-card')[0].getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; })(),
+            }));
+            assert.strictEqual(shown.name, LONG, 'the whole Name');
+            assert.ok(shown.fits, 'the whole Name is on the Card');
+            assert.strictEqual(shown.count, '1 of 3');
+            assert.ok(shown.prio && /Critical/.test(shown.label), 'its Priority icon');
+            assert.ok(/^\d+m \d+s$/.test(shown.timer), 'its live WIP timer: ' + shown.timer);
+
+            // Nothing else is on the screen, and the Card has the width it should.
+            const look = await page.evaluate(() => {
+                const vw = innerWidth, vh = innerHeight, L = $('.play-deck-layer')[0], out = [];
+                for (let x = 1; x < vw; x += vw / 8) for (let y = 1; y < vh; y += vh / 8)
+                    if (!L.contains(document.elementFromPoint(x, y))) out.push([x, y]);
+                const c = $('.pd-card')[0].getBoundingClientRect(), r = L.getBoundingClientRect();
+                return { out, vw, bg: getComputedStyle(L).backgroundColor, card: c.width, mid: c.left + c.width / 2, full: r.width == vw && r.height == vh, outside: !$('.wrap').find(L).length };
+            });
+            assert.deepStrictEqual(look.out, [], 'the layer covers the whole screen');
+            assert.ok(look.full && look.outside, 'full screen, outside .wrap');
+            assert.strictEqual(look.bg, 'rgb(5, 5, 16)', 'opaque, the dark background');
+            if (kind == 'phone') assert.ok(look.card >= look.vw * 0.9, 'the Card nearly fills a phone: ' + look.card);
+            else assert.ok(look.card <= 400 && look.card >= 300 && Math.abs(look.mid - look.vw / 2) < 2, 'a centred phone-width column: ' + JSON.stringify(look));
+
+            // A tap on the Card does nothing, and no Card menu comes.
+            const rev = await page.evaluate(() => NB.board.revision);
+            const c = await page.evaluate(() => { const r = $('.pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            if (kind == 'phone') await page.touchscreen.tap(c[0], c[1]); else await page.mouse.click(c[0], c[1]);
+            await sleep(450);
+            assert.strictEqual(await layer(), 1, 'still open');
+            assert.strictEqual(await page.evaluate(() => $('.pd-name').text() + $('.pd-count').text() + $('.play-deck-layer .cm-panel').length + NB.board.revision), LONG + '1 of 3' + '0' + rev);
+
+            // Back closes it and leaves no entry behind.
+            assert.ok(await stateIsDeck() && await entry() == before + 1, 'opening pushes an entry');
+            await page.evaluate(() => history.back());
+            await gone();
+            assert.strictEqual(await entry(), before, 'Back took its entry');
+
+            // A board redraw closes it, taking its entry too.
+            await tap('.wrap .board .list:nth-child(3) .head .play-deck');
+            await page.waitForFunction(() => $('.play-deck-layer:visible').length);
+            await page.evaluate(() => openBoard(NB.board.id));
+            await gone();
+            assert.strictEqual(await entry(), before, 'a redraw took the entry back');
+            assert.deepStrictEqual(await listButtons(), [false, false, true]);
+        };
+
+        await deckAt('desktop');
+
+        // The same on a phone, then the timer in days.
+        await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+        await app.reload();
+        await sleep(300);
+        assert.deepStrictEqual(await listButtons(), [false, false, true]);
+        await deckAt('phone');
+
+        // The board's keys don't act: Esc would close the Card editor, which is open under a deck forced open.
+        await page.evaluate(() => $('.wrap .board .list').eq(2).find('.card').first().find('.text').trigger('click'));
+        await page.evaluate(() => $('.wrap .board .list').eq(2).find('.card').first().find('[data-cm=edit]').trigger('click'));
+        await page.waitForFunction(() => $('.card.in-editor').length);
+        await page.evaluate(() => openPlayDeck($('.wrap .board .list').eq(2)));
+        await page.keyboard.press('Escape');
+        await sleep(100);
+        assert.ok(await page.evaluate(() => $('.card.in-editor').length == 1), 'Esc does nothing to the board');
+        assert.strictEqual(await layer(), 1);
+
+        // Its timer counts days like the board's.
+        await advanceClock(page, 25 * 3600 * 1000);
+        await page.waitForFunction(() => $('.pd-timer').text() == '1d 1h 0m 0s');
+        await app.reload();
+        assert.strictEqual(await layer(), 0, 'a reload lands on the board');
+
+        assert.deepStrictEqual(app.errors, []);
+        console.log('PASS  play-deck');
+    } finally {
+        await app.close();
+    }
+})().catch((e) => { console.error('FAIL  play-deck:', e.stack); process.exit(1); });
