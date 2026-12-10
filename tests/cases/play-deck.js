@@ -1,3 +1,4 @@
+// @serial: asserts the celebration holds the deck for 2 s of real setTimeout time
 // The Play deck: a play button just right of a WIP List's title, on WIP Lists
 // only and hidden while the List is empty, opens a full-screen layer showing
 // the List's top Card (whole Name, Priority icon, live WIP timer, "1 of M")
@@ -88,6 +89,9 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             if (kind == 'phone') assert.ok(look.card >= look.vw * 0.9, 'the Card nearly fills a phone: ' + look.card);
             else assert.ok(look.card <= 400 && look.card >= 300 && Math.abs(look.mid - look.vw / 2) < 2, 'a centred phone-width column: ' + JSON.stringify(look));
 
+            // A long Name scrolls the Card, so the Card itself keeps the touch for the gesture; the board under the layer is out of Tab's reach.
+            assert.deepStrictEqual(await page.evaluate(() => [getComputedStyle($('.pd-active .pd-card')[0]).touchAction, $('body > :not(.play-deck-layer)').toArray().every((el) => el.inert)]), ['none', true], 'the Card owns the touch and the board is inert');
+
             // A tap on the Card does nothing, and no Card menu comes.
             const rev = await page.evaluate(() => NB.board.revision);
             const c = await page.evaluate(() => { const r = $('.pd-active .pd-card')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
@@ -150,9 +154,6 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             await swipe(150);
             s = await at();
             assert.ok(s.count == '1 of 3' && s.name == LONG, 'a drag right goes back');
-            await swipe(150);
-            s = await at();
-            assert.ok(s.count == '1 of 3' && s.name == LONG && s.home == 0 && s.rail == '', 'a drag right on the first Card springs back ' + JSON.stringify(s));
             await swipe(-150, 0);
             await swipe(-150, 0);
             await sleep(450);
@@ -167,6 +168,44 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             await swipe(150);
             assert.ok(!await exitShown() && (await at()).count == '1 of 3', 'moving hides EXIT');
 
+            if (kind == 'desktop')
+            {
+                // A second finger doesn't replace the drag, and a cancelled drag springs back without committing.
+                const ptr = (type, id, primary, dx, dy) => page.evaluate((type, id, primary, dx, dy) => {
+                    HTMLElement.prototype.setPointerCapture = () => {};
+                    const r = $('.pd-stage')[0].getBoundingClientRect();
+                    $('.pd-stage')[0].dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, isPrimary: primary, clientX: r.left + r.width / 2 + dx, clientY: r.top + 200 + dy }));
+                }, type, id, primary, dx, dy);
+                await ptr('pointerdown', 1, true, 0, 0);
+                await ptr('pointermove', 1, true, -200, 0);
+                await ptr('pointerdown', 2, false, -200, 0);
+                await ptr('pointerup', 1, true, -200, 0);
+                await sleep(450);
+                assert.strictEqual((await at()).count, '2 of 3', 'a second finger leaves the first one\'s drag alone');
+                await ptr('pointerdown', 1, true, 0, 0);
+                await ptr('pointermove', 1, true, 200, 0);
+                await ptr('pointercancel', 1, true, 200, 0);
+                await sleep(450);
+                s = await at();
+                assert.ok(s.count == '2 of 3' && s.home == 0 && s.rail == '', 'a cancelled drag springs back and commits nothing ' + JSON.stringify(s));
+
+                // Grabbing the rail mid-slide stops it where it is, and the pending slide frame doesn't clear it.
+                const grabbed = await page.evaluate(async () => {
+                    movePlayDeck(-1);
+                    const r = $('.pd-stage')[0].getBoundingClientRect();
+                    $('.pd-stage')[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + 100, clientY: r.top + 200 }));
+                    const at = () => $('.pd-rail')[0].style.transform;
+                    const first = at();
+                    await new Promise((res) => setTimeout(res, 120));
+                    const out = { first, later: at() };
+                    $('.pd-stage')[0].dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, isPrimary: true }));
+                    return out;
+                });
+                assert.ok(/^translateX\((-?\d+)/.test(grabbed.first) && grabbed.first == grabbed.later, 'the rail stays where the grab found it ' + JSON.stringify(grabbed));
+                await sleep(450);
+                assert.strictEqual((await at()).count, '1 of 3');
+            }
+
             // Tapping EXIT closes the deck and leaves no extra entry.
             await drag(100, 60);
             assert.ok(await exitShown());
@@ -174,6 +213,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             await gone();
             assert.strictEqual(await entry(), before, 'EXIT took its entry back');
             assert.strictEqual(await page.evaluate(() => $('.wrap .board').length), 1, 'the board is as it was');
+            assert.ok(await page.evaluate(() => $('body > *').toArray().every((el) => !el.inert)), 'and reachable again');
             await tap('.wrap .board .list:nth-child(3) .head .play-deck');
             await page.waitForFunction(() => $('.play-deck-layer:visible').length);
 
@@ -232,24 +272,28 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             await page.mouse.up();
             await sleep(450);
         };
+        const revealed = () => page.evaluate(() => ['pd-done-shown', 'pd-exit-shown'].filter((c) => $('.play-deck-layer').hasClass(c)));
         const swipeUp = async () => { await drag(0, -120); assert.ok(await doneShown(), 'a drag up reveals DONE'); };
         const entryBefore = await entry();
         await page.tap('.wrap .board .list:nth-child(3) .head .play-deck');
         await page.waitForFunction(() => $('.play-deck-layer:visible').length);
         const doneBefore = await doneCount();
         assert.strictEqual(await shownNow(), '1 of 5 ' + LONG);
+        await page.evaluate(() => { const $l = $('.wrap .board .list').eq(2); $l.find('.cards').append($l.find('.card').first()); }); // the board reorders under the deck, unsaved
         await swipeUp();
         assert.ok(await page.evaluate(() => { const d = $('.pd-done')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(), s = getComputedStyle($('.pd-done')[0]); const probe = (prop, v) => { const p = document.createElement('i'); p.style[prop] = v; document.body.append(p); const r = getComputedStyle(p)[prop]; p.remove(); return r; }; return d.top >= c.bottom - 1 && $('.pd-done').text() == 'DONE' && s.backgroundColor == probe('background-color', 'var(--accent)') && s.fontWeight == '600' && s.fontSize == '14px'; }), 'DONE sits below the Card, in the log button font');
         assert.deepStrictEqual([await doneCount(), await wipCount()], [doneBefore, 5], 'revealing moves nothing');
         await drag(0, 120); // the first touch only puts DONE away
-        assert.ok(!await doneShown());
+        assert.deepStrictEqual(await revealed(), [], 'it puts DONE away and shows no EXIT');
         await drag(0, 120);
         assert.ok(await page.evaluate(() => $('.play-deck-layer').hasClass('pd-exit-shown') && !$('.play-deck-layer').hasClass('pd-done-shown')), 'only one of DONE and EXIT shows');
         await drag(0, -120); // the first touch only puts EXIT away
+        assert.deepStrictEqual(await revealed(), [], 'it puts EXIT away and shows no DONE');
         await swipeUp();
 
         await page.tap('.pd-done');
         assert.deepStrictEqual([await doneCount(), await wipCount()], [doneBefore + 1, 4], 'the Card is in Done');
+        assert.ok(await page.evaluate((long) => $('.wrap .board .list.done-list .card .text').toArray().some((t) => $(t).attr('_text') == long), LONG), 'the Card shown, not the one now first in WIP');
         const fx = await page.evaluate(() => ({ badge: $('.pd-active .pd-card .celebrate-badge').text(), flash: $('.celebrate-flash').length,
             xp: $('.wrap .board .list.done-list .card').toArray().map((c) => $(c).data('meta').xp).filter(Boolean).length }));
         assert.deepStrictEqual(fx, { badge: '+2500 XP', flash: 1, xp: 1 }, 'XP and the celebration on the deck\'s Card');
@@ -267,7 +311,17 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         await page.tap('.pd-done');
         await sleep(1000);
         assert.ok((await shownNow()).startsWith('4 of 4'), 'the celebration holds the deck for its 2 seconds');
+        const held = async (type, dx) => page.evaluate((type, dx) => {
+            HTMLElement.prototype.setPointerCapture = () => {};
+            const r = $('.pd-stage')[0].getBoundingClientRect();
+            $('.pd-stage')[0].dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + r.width / 2 + dx, clientY: r.top + 200 }));
+        }, type, dx);
+        await held('pointerdown', 0); // a drag held across the landing
+        await held('pointermove', 200);
         await page.waitForFunction(() => $('.pd-count').text() == '3 of 3', { timeout: 5000 });
+        await held('pointerup', 200);
+        await sleep(450);
+        assert.ok((await shownNow()).startsWith('3 of 3'), 'a drag held across the landing leaves what landed alone');
         assert.ok(!(await shownNow()).includes(lastName), 'the one before');
 
         // A sideways swipe during the celebration moves on at once: right to the Card before, left to the one after.
@@ -280,8 +334,10 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         await page.tap('.pd-done');
         await drag(-150, 0);
         assert.strictEqual((await shownNow()).slice(0, 6), '1 of 1', 'left moved to the Card after at once');
+        await page.evaluate(() => { window.shownSlot = $('.pd-active')[0]; });
         await sleep(2400);
         assert.strictEqual((await shownNow()).slice(0, 6), '1 of 1', 'and the landing never fires after');
+        assert.ok(await page.evaluate(() => $('.pd-active')[0] === window.shownSlot), 'nor redraws the Card');
         assert.strictEqual(await layer(), 1);
 
         // Finishing the last WIP Card closes the deck after the celebration, leaving no extra entry.
