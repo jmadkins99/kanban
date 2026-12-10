@@ -1585,11 +1585,14 @@
 		if (window.Celebrate) Celebrate.done($card[0], xp);
 	}
 
-	// gym-tracker's clock face: 0m 7s, 4m 12s, 1h 2m 3s
-	function formatTimer(ms)
+	// gym-tracker's clock face: 0m 7s, 4m 12s, 1h 2m 3s. With `days` (the WIP
+	// timer), 24 hours or more reads 1d 3h 4m 5s.
+	function formatTimer(ms, days)
 	{
 		var s = Math.max(0, Math.floor(ms / 1000));
 		var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+		if (days && h >= 24)
+			return Math.floor(h / 24) + 'd ' + h % 24 + 'h ' + m + 'm ' + (s % 60) + 's';
 		return (h ? h + 'h ' : '') + m + 'm ' + (s % 60) + 's';
 	}
 
@@ -1617,7 +1620,7 @@
 				       .toggleClass('next-waiting', !! s.next)
 				       .find('.wip-timer').toggleClass('critical', !! s.from).toggleClass('next', !! s.next)
 				       .toggleClass('next-critical', s.nextCritical)
-				       .text(since ? formatTimer(moment.now - since) : s.next ? 'Next: ' + Schedule.label(s.next) : '')
+				       .text(since ? formatTimer(moment.now - since, wip) : s.next ? 'Next: ' + Schedule.label(s.next) : '')
 				       .each(function(){ this.style.setProperty('--next-fill', s.next ? s.nextFill : ''); });
 			});
 		});
