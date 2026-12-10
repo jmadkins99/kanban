@@ -89,7 +89,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             if (kind == 'phone') assert.ok(look.card >= look.vw * 0.9, 'the Card nearly fills a phone: ' + look.card);
             else assert.ok(look.card <= 400 && look.card >= 300 && Math.abs(look.mid - look.vw / 2) < 2, 'a centred phone-width column: ' + JSON.stringify(look));
 
-            // A long Name scrolls the Card, so the Card itself keeps the touch for the gesture; the board under the layer is out of Tab's reach.
+            // The Card keeps the touch for the gesture, since nothing scrolls inside it; the board under the layer is out of Tab's reach.
             assert.deepStrictEqual(await page.evaluate(() => [getComputedStyle($('.pd-active .pd-card')[0]).touchAction, $('body > :not(.play-deck-layer)').toArray().every((el) => el.inert)]), ['none', true], 'the Card owns the touch and the board is inert');
 
             // A tap on the Card does nothing, and no Card menu comes.
@@ -170,18 +170,31 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
 
             if (kind == 'desktop')
             {
-                // A second finger doesn't replace the drag, and a cancelled drag springs back without committing.
-                const ptr = (type, id, primary, dx, dy) => page.evaluate((type, id, primary, dx, dy) => {
+                // A second input device doesn't replace the drag, and a cancelled drag springs back without committing.
+                const ptr = (type, id, primary, dx, dy, kind = '') => page.evaluate((type, id, primary, dx, dy, kind) => {
                     HTMLElement.prototype.setPointerCapture = () => {};
                     const r = $('.pd-stage')[0].getBoundingClientRect();
-                    $('.pd-stage')[0].dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, isPrimary: primary, clientX: r.left + r.width / 2 + dx, clientY: r.top + 200 + dy }));
-                }, type, id, primary, dx, dy);
-                await ptr('pointerdown', 1, true, 0, 0);
-                await ptr('pointermove', 1, true, -200, 0);
-                await ptr('pointerdown', 2, false, -200, 0);
-                await ptr('pointerup', 1, true, -200, 0);
+                    $('.pd-stage')[0].dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, isPrimary: primary, clientX: r.left + r.width / 2 + dx, clientY: r.top + 200 + dy, pointerType: kind }));
+                }, type, id, primary, dx, dy, kind);
+                await ptr('pointerdown', 1, true, 0, 0, 'touch');
+                await ptr('pointermove', 1, true, -200, 0, 'touch');
+                await ptr('pointerdown', 2, false, -200, 0, 'touch');
+                await ptr('pointerdown', 3, true, -200, 0, 'mouse'); // the mouse is primary of its own type
+                await ptr('pointerup', 1, true, -200, 0, 'touch');
                 await sleep(450);
-                assert.strictEqual((await at()).count, '2 of 3', 'a second finger leaves the first one\'s drag alone');
+                assert.strictEqual((await at()).count, '2 of 3', 'a second finger or device leaves the first one\'s drag alone');
+                await ptr('pointerup', 3, true, -200, 0, 'mouse');
+                await sleep(450);
+                assert.strictEqual((await at()).count, '2 of 3', 'and the ignored one moves nothing when it lifts');
+
+                // A quick short move that then rests is no flick.
+                await ptr('pointerdown', 1, true, 0, 0);
+                await ptr('pointermove', 1, true, -40, 0);
+                await sleep(250);
+                await ptr('pointerup', 1, true, -40, 0);
+                await sleep(450);
+                s = await at();
+                assert.ok(s.count == '2 of 3' && s.home == 0, 'a drag that rested before release is no flick ' + JSON.stringify(s));
                 await ptr('pointerdown', 1, true, 0, 0);
                 await ptr('pointermove', 1, true, 200, 0);
                 await ptr('pointercancel', 1, true, 200, 0);
@@ -198,10 +211,15 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                     const first = at();
                     await new Promise((res) => setTimeout(res, 120));
                     const out = { first, later: at() };
+                    $('.pd-stage')[0].dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + 50, clientY: r.top + 200 }));
+                    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+                    out.dragged = at();
                     $('.pd-stage')[0].dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, isPrimary: true }));
                     return out;
                 });
                 assert.ok(/^translateX\((-?\d+)/.test(grabbed.first) && grabbed.first == grabbed.later, 'the rail stays where the grab found it ' + JSON.stringify(grabbed));
+                const px0 = parseFloat(grabbed.first.match(/-?[\d.]+/)[0]);
+                assert.ok(Math.abs(parseFloat(grabbed.dragged.match(/-?[\d.]+/)[0]) - (px0 - 50)) < 1, 'and the first move carries on from there ' + JSON.stringify(grabbed));
                 await sleep(450);
                 assert.strictEqual((await at()).count, '1 of 3');
             }

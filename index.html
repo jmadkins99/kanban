@@ -2905,7 +2905,7 @@
 
 	$('body').on('pointerdown', '.pd-stage', function(e){
 		var ev = e.originalEvent;
-		if (! ev.isPrimary)
+		if (pdDrag || ! ev.isPrimary) // one drag at a time, whatever device starts another
 			return;
 		this.setPointerCapture(ev.pointerId);
 
@@ -2950,7 +2950,8 @@
 		pdCancelDrag();
 		if (! playDeck)
 			return;
-		var move = PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: g.vx, vy: g.vy, width: g.width, axis: g.axis,
+		var held = e.originalEvent.timeStamp - g.lastT > 100; // a pause before release leaves no flick
+		var move = PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: held ? 0 : g.vx, vy: held ? 0 : g.vy, width: g.width, axis: g.axis,
 			index: playDeck.index, count: playDeck.cards.length + (playDeck.celebrating ? 1 : 0) });
 		if ((g.ignore || playDeck.celebrating) && move != 'next' && move != 'prev') // a touch that only put EXIT or DONE away, or one in the celebration
 			return;
