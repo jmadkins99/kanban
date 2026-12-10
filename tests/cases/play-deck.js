@@ -7,7 +7,7 @@
 // act while it's open. Checked on a phone and on a desktop screen.
 // Cards are saved as `notes`, Nullboard's name, so old boards, History days and export files load without a migration.
 const assert = require('assert');
-const { openApp, moveCard, settle, sleep, fakeClock, advanceClock } = require('../lib');
+const { openApp, moveCard, sleep, fakeClock, advanceClock } = require('../lib');
 
 const LONG = 'A very long Card name that must be shown whole, never cut to two lines: ' + 'word '.repeat(30).trim();
 
