@@ -23,7 +23,12 @@ const { openApp, moveCard, fakeClock, advanceClock } = require('../lib');
     }, {}, from, want);
 
     try {
-        await page.evaluate(() => { setText($('.wrap .board .list').eq(2).find('.head .text'), 'WiP'); saveBoard(); });
+        // A Card long enough to wrap, so its text reaches the pill's side.
+        await page.evaluate(() => {
+            setText($('.wrap .board .list').eq(2).find('.head .text'), 'WiP');
+            setText($('.wrap .board .list').eq(0).find('.card .text').first(), 'flashcard: resume 63daf7ff-7efd-4f1a-9972-0b96af56e2ad shower/dinner routine');
+            saveBoard();
+        });
         const before = (await timers(2)).length;
         assert.ok((await timers(0)).every((t) => t === null), 'no timers outside WIP');
 
@@ -59,14 +64,24 @@ const { openApp, moveCard, fakeClock, advanceClock } = require('../lib');
         // The one that stayed, then the one back, starting over.
         await shows(before, ['0m 1s', '0m 0s']);
 
-        // Days only from 24 hours (the Cards are at 1s and 0s).
+        // The text wraps short of the pill: its glyphs end left of the pill's left edge.
+        const clear = () => page.evaluate(() => $('.wrap .board .list').eq(2).find('.card').toArray().map((c) => {
+            const r = document.createRange();
+            r.selectNodeContents($(c).find('.text')[0]);
+            const right = Math.max(...[...r.getClientRects()].map((x) => x.right));
+            return $(c).find('.wip-timer')[0].getBoundingClientRect().left - right;
+        }));
+
+        // Days only from 24 hours (the Cards are at 1s and 0s), without seconds.
         const DAY = 24 * 3600 * 1000;
         await advanceClock(page, DAY - 2000);
         await shows(before, ['23h 59m 59s', '23h 59m 58s']);
+        assert.ok((await clear()).every((d) => d >= 0), 'the widest hours pill clears the text');
         await advanceClock(page, 7000);
-        await shows(before, ['1d 0h 0m 6s', '1d 0h 0m 5s']);
-        await advanceClock(page, 14 * DAY);
-        await shows(before, ['15d 0h 0m 6s', '15d 0h 0m 5s']);
+        await shows(before, ['1d 0h 0m', '1d 0h 0m']);
+        await advanceClock(page, 14 * DAY + 23 * 3600 * 1000 + 59 * 60 * 1000);
+        await shows(before, ['15d 23h 59m', '15d 23h 59m']);
+        assert.ok((await clear()).every((d) => d >= 0), 'a days pill clears the text: ' + JSON.stringify(await clear()));
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
