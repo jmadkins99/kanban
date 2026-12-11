@@ -241,6 +241,34 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 assert.ok(Math.abs(parseFloat(grabbed.dragged.match(/-?[\d.]+/)[0]) - (px0 - 50)) < 1, 'and the first move carries on from there ' + JSON.stringify(grabbed));
                 await sleep(450);
                 assert.strictEqual((await at()).count, '1 of 3');
+
+                // A long swipe's slide carries on from where the finger let go, in less time than a full one.
+                const released = (dx) => page.evaluate(async (dx) => {
+                    const st = $('.pd-stage')[0], r = st.getBoundingClientRect(), y = r.top + 200, x = r.left + r.width / 2;
+                    const ev = (type, cx) => st.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: cx, clientY: y }));
+                    const d = dx * st.offsetWidth;
+                    ev('pointerdown', x);
+                    ev('pointermove', x + d / 2);
+                    ev('pointermove', x + d);
+                    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+                    ev('pointerup', x + d);
+                    const rail = $('.pd-rail')[0];
+                    return { at: new DOMMatrix(getComputedStyle(rail).transform).m41, full: st.offsetWidth + PD_GAP, moved: Math.round(d) };
+                }, dx);
+                for (const dx of [-0.7, 0.7])
+                {
+                    await sleep(450);
+                    const f = await released(dx);
+                    assert.ok(Math.abs(f.at - (Math.sign(-dx) * f.full + f.moved)) < 1.5, 'the slide starts at the release offset, not a full Card-width away ' + JSON.stringify(f));
+                }
+                await sleep(450);
+                const long = await released(-0.7);
+                await new Promise((res) => setTimeout(res, 50));
+                const dur = await page.evaluate(() => parseFloat($('.pd-rail')[0].style.transitionDuration));
+                assert.ok(dur > 0 && dur < 0.15, 'a long swipe finishes its slide quickly ' + dur + ' ' + JSON.stringify(long));
+                await sleep(450);
+                assert.strictEqual((await at()).count, '2 of 3');
+                await swipe(150);
             }
 
             // Tapping EXIT closes the deck and leaves no extra entry.
