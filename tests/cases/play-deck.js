@@ -319,6 +319,20 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         await page.evaluate(() => { const $l = $('.wrap .board .list').eq(2); $l.find('.cards').append($l.find('.card').first()); }); // the board reorders under the deck, unsaved
         await swipeUp();
         assert.ok(await page.evaluate(() => { const d = $('.pd-done')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(), s = getComputedStyle($('.pd-done')[0]); const probe = (prop, v) => { const p = document.createElement('i'); p.style[prop] = v; document.body.append(p); const r = getComputedStyle(p)[prop]; p.remove(); return r; }; return d.top >= c.bottom - 1 && $('.pd-done').text() == 'DONE' && s.backgroundColor == probe('background-color', 'var(--accent)') && s.fontWeight == '600' && s.fontSize == '14px'; }), 'DONE sits below the Card, in the log button font');
+        const keepsTop = () => page.evaluate(() => {
+            const s = $('.pd-stage')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(), d = $('.pd-done')[0].getBoundingClientRect();
+            const inside = (sel, box) => { const el = $('.pd-active ' + sel)[0], r = el.getBoundingClientRect(); return el.offsetWidth > 0 && r.top >= box.top && r.bottom <= box.bottom && r.left >= box.left && r.right <= box.right; };
+            return { prio: inside('.pd-prio', s), timer: inside('.pd-timer', s), name: inside('.pd-name', c), doneBelow: d.top >= c.bottom - 1 && d.bottom <= innerHeight };
+        });
+        const whole = { prio: true, timer: true, name: true, doneBelow: true };
+        assert.deepStrictEqual(await keepsTop(), whole, 'with DONE shown, the Priority icon and timer stay in view and the Name stays whole');
+        for (const [width, height] of [[640, 800], [1280, 800]]) {
+            await page.setViewport({ width, height, isMobile: true, hasTouch: true }); // same emulation, so the page doesn't reload
+            await sleep(450);
+            assert.deepStrictEqual(await keepsTop(), whole, 'the same at ' + width + '×' + height);
+        }
+        await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+        await sleep(450);
         assert.deepStrictEqual([await doneCount(), await wipCount()], [doneBefore, 5], 'revealing moves nothing');
         await drag(0, 120); // the first touch only puts DONE away
         assert.deepStrictEqual(await revealed(), [], 'it puts DONE away and shows no EXIT');
