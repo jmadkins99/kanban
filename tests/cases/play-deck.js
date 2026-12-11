@@ -363,9 +363,9 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
             const during = box();
             ev('pointercancel', y - 100);
-            return { top: Math.round(during.top - before.top), foot: Math.round(before.bottom - during.bottom) };
+            return { top: Math.round(during.top - before.top), foot: Math.round(before.bottom - during.bottom), left: $('.pd-slot.pd-active')[0].style.bottom };
         });
-        assert.deepStrictEqual(midUp, { top: 0, foot: 20 }, 'a drag up raises only the Card\'s foot, damped');
+        assert.deepStrictEqual(midUp, { top: 0, foot: 20, left: '' }, 'a drag up raises only the Card\'s foot, damped, and leaves nothing behind');
         await sleep(450);
         await swipeUp();
         assert.ok(await page.evaluate(() => { const d = $('.pd-done')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(), s = getComputedStyle($('.pd-done')[0]); const probe = (prop, v) => { const p = document.createElement('i'); p.style[prop] = v; document.body.append(p); const r = getComputedStyle(p)[prop]; p.remove(); return r; }; return d.top >= c.bottom - 1 && $('.pd-done').text() == 'DONE' && s.backgroundColor == probe('background-color', 'var(--accent)') && s.fontWeight == '600' && s.fontSize == '14px'; }), 'DONE sits below the Card, in the log button font');
