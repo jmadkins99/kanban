@@ -1480,7 +1480,7 @@ button {
 /* @section Card timers and tags: WIP, Critical, Next */
 /* A list named "wip", in any case, shows a live timer on each card. */
 .board .list.wip-list .card .text {
-	padding-right: calc(72px * var(--ui));
+	padding-right: calc(80px * var(--ui));
 }
 
 .board .card .wip-timer {
