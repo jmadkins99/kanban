@@ -6,7 +6,7 @@ A run can take minutes, and a slow one is not stuck. Wait for it to finish, in t
 
 ## The E2E cases: `run.sh`
 
-`bash run.sh <pattern>` runs the cases in `cases/` whose name contains the pattern; a pattern that matches nothing is an error. With no pattern it runs every case. The header comment of `run.sh` explains why running the cases in parallel is safe (one Chrome per slot, one browser context per case), so it is not repeated here. The last line of the output is the verdict: `PASS` or `FAIL  cases: a.js b.js`.
+`bash run.sh <pattern>` runs the cases in `cases/` whose name contains the pattern; a pattern that matches nothing is an error. With no pattern it runs every case, so locally pass a pattern and run only the cases your change touches. The header comment of `run.sh` explains why running the cases in parallel is safe (one Chrome per slot, one browser context per case), so it is not repeated here. The last line of the output is the verdict: `PASS` or `FAIL  cases: a.js b.js`.
 
 Environment variables:
 
@@ -63,7 +63,7 @@ The sync pages load the Firebase SDK from Google's CDN. To keep a slow CDN from 
 
 ## `all.sh`: the whole suite
 
-`bash all.sh` runs everything locally in one go. CI does not run it: it runs lint, the cases in 4 shards, sync and the runner self-test as separate jobs (see `.github/workflows/tests.yml`). It runs lint first, then the parallel cases and sync at the same time (sync takes one of the `TEST_JOBS` slots), then the serial cases. With `TEST_JOBS=1` sync runs first and then the cases, one after the other. Its last line is the verdict, `PASS  all` or `FAIL  <suites>`, such as `FAIL  run: a.js sync`. It takes about 3 minutes, so run it only when a change reaches every case. The header comment of `all.sh` has the details.
+`bash all.sh` runs everything locally in one go. CI does not run it: it runs lint, the cases in 4 shards, sync and the runner self-test as separate jobs (see `.github/workflows/tests.yml`). It runs lint first, then the parallel cases and sync at the same time (sync takes one of the `TEST_JOBS` slots), then the serial cases. With `TEST_JOBS=1` sync runs first and then the cases, one after the other. Its last line is the verdict, `PASS  all` or `FAIL  <suites>`, such as `FAIL  run: a.js sync`. It takes about 3 minutes, so run it only when Josh asks or when a change reaches every case. The header comment of `all.sh` has the details.
 
 ## `emulators.sh`: sign-in by hand
 
