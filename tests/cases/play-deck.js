@@ -325,7 +325,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
 
         // Its timer counts days like the board's.
         await advanceClock(page, 25 * 3600 * 1000);
-        await page.waitForFunction(() => $('.pd-active .pd-timer').text() == '1d 1h 0m 0s');
+        await page.waitForFunction(() => $('.pd-active .pd-timer').text() == '1d 1h 0m');
         await app.reload();
         assert.strictEqual(await layer(), 0, 'a reload lands on the board');
 
