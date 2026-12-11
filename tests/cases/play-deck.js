@@ -243,11 +243,13 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 assert.strictEqual((await at()).count, '1 of 3');
 
                 // A long swipe's slide carries on from where the finger let go, taking time in proportion to what's left.
-                const released = (frac) => page.evaluate(async (frac) => {
+                const released = (frac, grabbedAt = 0) => page.evaluate(async (frac, grabbedAt) => {
                     const frames = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
                     const st = $('.pd-stage')[0], r = st.getBoundingClientRect(), y = r.top + 200, x = r.left + r.width / 2;
                     const ev = (type, cx) => st.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: cx, clientY: y }));
                     const d = frac * st.offsetWidth;
+                    if (grabbedAt) // as if the finger caught the rail mid-slide
+                        $('.pd-rail').css({ transition: 'none', transform: 'translateX(' + grabbedAt + 'px)' });
                     ev('pointerdown', x);
                     ev('pointermove', x + d / 2);
                     ev('pointermove', x + d); // released before a frame paints this move
@@ -255,12 +257,12 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                     const rail = $('.pd-rail')[0], full = st.offsetWidth + PD_GAP;
                     const at = new DOMMatrix(getComputedStyle(rail).transform).m41;
                     await frames();
-                    return { at, full, moved: Math.round(d), secs: parseFloat(getComputedStyle(rail).transitionDuration) };
-                }, frac);
-                for (const frac of [-0.7, 0.7, -0.2])
+                    return { at, full, moved: Math.round(d) + grabbedAt, secs: parseFloat(getComputedStyle(rail).transitionDuration) };
+                }, frac, grabbedAt);
+                for (const [frac, grabbedAt] of [[-0.7, 0], [0.7, 0], [-0.2, 0], [-0.3, -100]])
                 {
                     await sleep(450);
-                    const f = await released(frac);
+                    const f = await released(frac, grabbedAt);
                     assert.ok(Math.abs(f.at - (Math.sign(-frac) * f.full + f.moved)) < 1.5, 'the slide starts at the release offset, not a full Card-width away ' + JSON.stringify(f));
                     assert.ok(Math.abs(f.secs - 0.3 * Math.abs(f.at) / f.full) < 0.005, 'and takes 0.3s for a full Card-width, less for what\'s left ' + JSON.stringify(f));
                 }
@@ -268,6 +270,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 // A move from a rail already offset the other way starts no more than one Card-width out, since only the new Card's neighbours are on the rail.
                 const clamped = await page.evaluate(() => {
                     const full = $('.pd-stage')[0].offsetWidth + PD_GAP;
+                    movePlayDeck(-1, -full / 2);
                     movePlayDeck(-1, -full / 2);
                     return { at: new DOMMatrix(getComputedStyle($('.pd-rail')[0]).transform).m41, full };
                 });
