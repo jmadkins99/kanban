@@ -14,9 +14,11 @@
 // WIP List with Cards) at each size: open, with DONE revealed and with EXIT
 // revealed. Shots are named <size>-<theme>[-list<n>].png, or
 // <size>-<theme>-deck-<open|done|exit>.png with --deck; each path written is
-// printed. Exits non-zero on a page error, and prints it.
+// printed. Exits non-zero on a page error, and prints it, and refuses a seed
+// Card whose extra fields the app would silently drop (checkSeed).
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { openApp, seedBoard, fakeClock, settle, sleep } = require('./lib');
 
 const SIZES = {
@@ -50,9 +52,24 @@ function parseArgs(argv) {
     return { seed: pos[0], out: pos[1], clock: opt.clock, lists, themes, sizes, deck: opt.deck && +opt.deck };
 }
 
+// A Card's extra fields (priority, wip, ...) sit flat on the note, and an
+// unknown Priority loads as Low, so a wrong seed would shoot a wrong board
+// without a word. Priority's levels come from js/priority.js itself.
+function checkSeed(board) {
+    const sandbox = { window: {} };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'priority.js'), 'utf8'), sandbox);
+    const levels = sandbox.window.Priority.LEVELS;
+    board.lists.forEach((list, i) => (list.notes || []).forEach((note, j) => {
+        const at = `List ${i + 1}, Card ${j + 1}`;
+        if ('meta' in note) throw new Error(`seed: ${at} has a "meta" object; put its fields (priority, wip, ...) flat on the Card`);
+        if ('priority' in note && !levels.includes(note.priority)) throw new Error(`seed: ${at} has priority "${note.priority}"; use one of ${levels.join(', ')}`);
+    }));
+}
+
 (async () => {
     const args = parseArgs(process.argv.slice(2));
     const board = Object.assign({ id: 1 }, JSON.parse(fs.readFileSync(args.seed, 'utf8')));
+    checkSeed(board);
     const count = board.lists.length;
     const lists = args.lists || board.lists.map((_, i) => i + 1);
     for (const n of lists) if (n > count) throw new Error(`--lists: no List ${n}, the board has ${count}`);
