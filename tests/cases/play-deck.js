@@ -241,6 +241,41 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 assert.ok(Math.abs(parseFloat(grabbed.dragged.match(/-?[\d.]+/)[0]) - (px0 - 50)) < 1, 'and the first move carries on from there ' + JSON.stringify(grabbed));
                 await sleep(450);
                 assert.strictEqual((await at()).count, '1 of 3');
+
+                // A long swipe's slide carries on from where the finger let go, taking time in proportion to what's left.
+                const released = (frac, grabbedAt = 0) => page.evaluate(async (frac, grabbedAt) => {
+                    const frames = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+                    const st = $('.pd-stage')[0], r = st.getBoundingClientRect(), y = r.top + 200, x = r.left + r.width / 2;
+                    const ev = (type, cx) => st.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: cx, clientY: y }));
+                    const d = frac * st.offsetWidth;
+                    if (grabbedAt) // as if the finger caught the rail mid-slide
+                        $('.pd-rail').css({ transition: 'none', transform: 'translateX(' + grabbedAt + 'px)' });
+                    ev('pointerdown', x);
+                    ev('pointermove', x + d / 2);
+                    ev('pointermove', x + d); // released before a frame paints this move
+                    ev('pointerup', x + d);
+                    const rail = $('.pd-rail')[0], full = st.offsetWidth + PD_GAP;
+                    const at = new DOMMatrix(getComputedStyle(rail).transform).m41;
+                    await frames();
+                    return { at, full, moved: Math.round(d) + grabbedAt, secs: parseFloat(getComputedStyle(rail).transitionDuration) };
+                }, frac, grabbedAt);
+                for (const [frac, grabbedAt] of [[-0.7, 0], [0.7, 0], [-0.2, 0], [-0.3, -100]])
+                {
+                    await sleep(450);
+                    const f = await released(frac, grabbedAt);
+                    assert.ok(Math.abs(f.at - (Math.sign(-frac) * f.full + f.moved)) < 1.5, 'the slide starts at the release offset, not a full Card-width away ' + JSON.stringify(f));
+                    assert.ok(Math.abs(f.secs - 0.3 * Math.abs(f.at) / f.full) < 0.005, 'and takes 0.3s for a full Card-width, less for what\'s left ' + JSON.stringify(f));
+                }
+                await sleep(450);
+                // A move from a rail already offset the other way starts no more than one Card-width out, since only the new Card's neighbours are on the rail.
+                const clamped = await page.evaluate(() => {
+                    const full = $('.pd-stage')[0].offsetWidth + PD_GAP;
+                    movePlayDeck(-1, -full / 2);
+                    movePlayDeck(-1, -full / 2);
+                    return { at: new DOMMatrix(getComputedStyle($('.pd-rail')[0]).transform).m41, full };
+                });
+                assert.ok(Math.abs(clamped.at + clamped.full) < 1, 'the slide starts at most one Card-width away ' + JSON.stringify(clamped));
+                await sleep(450);
             }
 
             // Tapping EXIT closes the deck and leaves no extra entry.
@@ -317,6 +352,21 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         const doneBefore = await doneCount();
         assert.strictEqual(await shownNow(), '1 of 5 ' + LONG);
         await page.evaluate(() => { const $l = $('.wrap .board .list').eq(2); $l.find('.cards').append($l.find('.card').first()); }); // the board reorders under the deck, unsaved
+        // Mid drag up, the Card's top stays put and its foot rises, damped as the drag down is, so DONE's reveal doesn't leap.
+        const midUp = await page.evaluate(async () => {
+            const st = $('.pd-stage')[0], r = st.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 200;
+            const ev = (type, cy) => st.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: x, clientY: cy }));
+            const box = () => $('.pd-active .pd-card')[0].getBoundingClientRect();
+            const before = box();
+            ev('pointerdown', y);
+            ev('pointermove', y - 100);
+            await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+            const during = box();
+            ev('pointercancel', y - 100);
+            return { top: Math.round(during.top - before.top), foot: Math.round(before.bottom - during.bottom), left: $('.pd-slot.pd-active')[0].style.bottom };
+        });
+        assert.deepStrictEqual(midUp, { top: 0, foot: 20, left: '' }, 'a drag up raises only the Card\'s foot, damped, and leaves nothing behind');
+        await sleep(450);
         await swipeUp();
         assert.ok(await page.evaluate(() => { const d = $('.pd-done')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(), s = getComputedStyle($('.pd-done')[0]); const probe = (prop, v) => { const p = document.createElement('i'); p.style[prop] = v; document.body.append(p); const r = getComputedStyle(p)[prop]; p.remove(); return r; }; return d.top >= c.bottom - 1 && $('.pd-done').text() == 'DONE' && s.backgroundColor == probe('background-color', 'var(--accent)') && s.fontWeight == '600' && s.fontSize == '14px'; }), 'DONE sits below the Card, in the log button font');
         const doneLayout = () => page.evaluate(() => {
