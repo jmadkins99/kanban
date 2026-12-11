@@ -1988,7 +1988,7 @@ button {
 }
 
 /* DONE: gym-tracker's .log-btn in the day's accent, below the Card. Swiping up
-   shows it and pushes the Card up, over the position line. */
+   shows it, over the position line, and the Card gives up its foot to it. */
 .pd-done {
 	position: absolute;
 	bottom: calc(12px + env(safe-area-inset-bottom, 0px));
