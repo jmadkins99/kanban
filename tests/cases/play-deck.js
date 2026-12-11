@@ -352,6 +352,21 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         const doneBefore = await doneCount();
         assert.strictEqual(await shownNow(), '1 of 5 ' + LONG);
         await page.evaluate(() => { const $l = $('.wrap .board .list').eq(2); $l.find('.cards').append($l.find('.card').first()); }); // the board reorders under the deck, unsaved
+        // Mid drag up, the Card's top stays put and its foot rises, damped as the drag down is, so DONE's reveal doesn't leap.
+        const midUp = await page.evaluate(async () => {
+            const st = $('.pd-stage')[0], r = st.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 200;
+            const ev = (type, cy) => st.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: x, clientY: cy }));
+            const box = () => $('.pd-active .pd-card')[0].getBoundingClientRect();
+            const before = box();
+            ev('pointerdown', y);
+            ev('pointermove', y - 100);
+            await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+            const during = box();
+            ev('pointercancel', y - 100);
+            return { top: Math.round(during.top - before.top), foot: Math.round(before.bottom - during.bottom) };
+        });
+        assert.deepStrictEqual(midUp, { top: 0, foot: 20 }, 'a drag up raises only the Card\'s foot, damped');
+        await sleep(450);
         await swipeUp();
         assert.ok(await page.evaluate(() => { const d = $('.pd-done')[0].getBoundingClientRect(), c = $('.pd-active .pd-card')[0].getBoundingClientRect(), s = getComputedStyle($('.pd-done')[0]); const probe = (prop, v) => { const p = document.createElement('i'); p.style[prop] = v; document.body.append(p); const r = getComputedStyle(p)[prop]; p.remove(); return r; }; return d.top >= c.bottom - 1 && $('.pd-done').text() == 'DONE' && s.backgroundColor == probe('background-color', 'var(--accent)') && s.fontWeight == '600' && s.fontSize == '14px'; }), 'DONE sits below the Card, in the log button font');
         const doneLayout = () => page.evaluate(() => {

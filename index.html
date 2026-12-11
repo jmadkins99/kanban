@@ -2843,7 +2843,7 @@
 	/*
 	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
 	 *	gym-tracker's swipe rail. The Card follows it along the axis it locked to
-	 *	(down damped) and PlayDeck.gesture says what a release means; PD_ACTIONS
+	 *	(up and down damped, up raising only its foot) and PlayDeck.gesture says what a release means; PD_ACTIONS
 	 *	maps each result to what it does. Up and down only reveal DONE and EXIT.
 	 *	Only the first pointer drags, and a cancelled one springs back.
 	 */
@@ -2888,7 +2888,7 @@
 	// Hand the dragged nodes back to the stylesheet, so a release never leaves a transform behind.
 	function pdRest()
 	{
-		$('.pd-rail, .pd-slot.pd-active').css({ transform: '', transition: '' });
+		$('.pd-rail, .pd-slot.pd-active').css({ transform: '', transition: '', bottom: '' });
 	}
 
 	function pdCancelDrag()
@@ -2906,8 +2906,10 @@
 			return;
 		if (pdDrag.axis == 'x')
 			$('.pd-rail').css({ transition: 'none', transform: 'translateX(' + (pdDrag.railX + pdDrag.dx) + 'px)' });
-		else
-			$('.pd-slot.pd-active').css({ transition: 'none', transform: 'translateY(' + (pdDrag.dy < 0 ? pdDrag.dy : pdDrag.dy * 0.2) + 'px)' });
+		else if (pdDrag.dy > 0) // down pushes the Card down toward EXIT
+			$('.pd-slot.pd-active').css({ transition: 'none', transform: 'translateY(' + pdDrag.dy * 0.2 + 'px)', bottom: '' });
+		else // up raises its foot toward DONE, as DONE's reveal does, so its top stays in view
+			$('.pd-slot.pd-active').css({ transition: 'none', transform: '', bottom: -pdDrag.dy * 0.2 + 'px' });
 	}
 
 	$('body').on('pointerdown', '.pd-stage', function(e){
