@@ -242,33 +242,37 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
                 await sleep(450);
                 assert.strictEqual((await at()).count, '1 of 3');
 
-                // A long swipe's slide carries on from where the finger let go, in less time than a full one.
-                const released = (dx) => page.evaluate(async (dx) => {
+                // A long swipe's slide carries on from where the finger let go, taking time in proportion to what's left.
+                const released = (frac) => page.evaluate(async (frac) => {
+                    const frames = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
                     const st = $('.pd-stage')[0], r = st.getBoundingClientRect(), y = r.top + 200, x = r.left + r.width / 2;
                     const ev = (type, cx) => st.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: cx, clientY: y }));
-                    const d = dx * st.offsetWidth;
+                    const d = frac * st.offsetWidth;
                     ev('pointerdown', x);
                     ev('pointermove', x + d / 2);
-                    ev('pointermove', x + d);
-                    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+                    ev('pointermove', x + d); // released before a frame paints this move
                     ev('pointerup', x + d);
-                    const rail = $('.pd-rail')[0];
-                    return { at: new DOMMatrix(getComputedStyle(rail).transform).m41, full: st.offsetWidth + PD_GAP, moved: Math.round(d) };
-                }, dx);
-                for (const dx of [-0.7, 0.7])
+                    const rail = $('.pd-rail')[0], full = st.offsetWidth + PD_GAP;
+                    const at = new DOMMatrix(getComputedStyle(rail).transform).m41;
+                    await frames();
+                    return { at, full, moved: Math.round(d), secs: parseFloat(getComputedStyle(rail).transitionDuration) };
+                }, frac);
+                for (const frac of [-0.7, 0.7, -0.2])
                 {
                     await sleep(450);
-                    const f = await released(dx);
-                    assert.ok(Math.abs(f.at - (Math.sign(-dx) * f.full + f.moved)) < 1.5, 'the slide starts at the release offset, not a full Card-width away ' + JSON.stringify(f));
+                    const f = await released(frac);
+                    assert.ok(Math.abs(f.at - (Math.sign(-frac) * f.full + f.moved)) < 1.5, 'the slide starts at the release offset, not a full Card-width away ' + JSON.stringify(f));
+                    assert.ok(Math.abs(f.secs - 0.3 * Math.abs(f.at) / f.full) < 0.005, 'and takes 0.3s for a full Card-width, less for what\'s left ' + JSON.stringify(f));
                 }
                 await sleep(450);
-                const long = await released(-0.7);
-                await new Promise((res) => setTimeout(res, 50));
-                const dur = await page.evaluate(() => parseFloat($('.pd-rail')[0].style.transitionDuration));
-                assert.ok(dur > 0 && dur < 0.15, 'a long swipe finishes its slide quickly ' + dur + ' ' + JSON.stringify(long));
+                // A move from a rail already offset the other way starts no more than one Card-width out, since only the new Card's neighbours are on the rail.
+                const clamped = await page.evaluate(() => {
+                    const full = $('.pd-stage')[0].offsetWidth + PD_GAP;
+                    movePlayDeck(-1, -full / 2);
+                    return { at: new DOMMatrix(getComputedStyle($('.pd-rail')[0]).transform).m41, full };
+                });
+                assert.ok(Math.abs(clamped.at + clamped.full) < 1, 'the slide starts at most one Card-width away ' + JSON.stringify(clamped));
                 await sleep(450);
-                assert.strictEqual((await at()).count, '2 of 3');
-                await swipe(150);
             }
 
             // Tapping EXIT closes the deck and leaves no extra entry.

@@ -2768,7 +2768,9 @@
 	// line. With dir (1 for next, -1 for previous) the rail commits at once, then
 	// travels home from where the eye last saw it, so a second swipe is never dropped:
 	// from is the rail's offset when the move began (a released drag's), and the
-	// slide takes the stylesheet's 0.3s for a full Card-width, less for what's left.
+	// slide takes the stylesheet's time for a full Card-width, less for what's left.
+	// The start stays within one Card-width, since only the Cards beside the new
+	// one are on the rail.
 	function showPlayDeckCard(dir, from)
 	{
 		var n = playDeck.cards.length;
@@ -2797,8 +2799,9 @@
 		cancelAnimationFrame(pdRailFrame);
 		if (! dir)
 			return;
-		var full = $('.pd-stage')[0].offsetWidth + PD_GAP, start = dir * full + (from || 0);
-		var secs = 0.3 * Math.min(1, Math.abs(start) / full);
+		var full = $('.pd-stage')[0].offsetWidth + PD_GAP;
+		var start = Math.max(-full, Math.min(full, dir * full + (from || 0)));
+		var secs = parseFloat($rail.css('transition', '').css('transition-duration')) * Math.abs(start) / full;
 		$rail.css({ transition: 'none', transform: 'translateX(' + start + 'px)' });
 		pdRailFrame = requestAnimationFrame(function(){ // two frames, or the offset and the transition land together and nothing moves
 			pdRailFrame = requestAnimationFrame(function(){
@@ -2951,7 +2954,7 @@
 		var g = pdDrag;
 		if (! g || e.originalEvent.pointerId != g.id)
 			return;
-		var from = new DOMMatrix($('.pd-rail').css('transform')).m41; // where the finger left the rail, before it's handed back
+		var from = g.railX + (g.axis == 'x' && ! g.ignore ? g.dx : 0); // where the finger left the rail, even if no frame has painted it yet
 		pdCancelDrag();
 		if (! playDeck)
 			return;
