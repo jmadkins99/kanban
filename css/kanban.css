@@ -1948,7 +1948,7 @@ button {
 	bottom: 0;
 	width: 100%;
 	display: flex;
-	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* EXIT: a quiet outline button above the Card, in gym-tracker's .log-btn font,
@@ -1988,7 +1988,7 @@ button {
 }
 
 /* DONE: gym-tracker's .log-btn in the day's accent, below the Card. Swiping up
-   shows it and pushes the Card up, over the position line. */
+   shows it, over the position line, and the Card gives up its foot to it. */
 .pd-done {
 	position: absolute;
 	bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -2019,8 +2019,10 @@ button {
 	visibility: visible;
 }
 
+/* The Card gives up its foot to DONE rather than sliding up, so its top (the
+   Priority icon and timer) stays in view. */
 .pd-done-shown .pd-slot.pd-active {
-	transform: translateY(-64px);
+	bottom: 64px;
 }
 
 .pd-done-shown .pd-count {
