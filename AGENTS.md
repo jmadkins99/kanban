@@ -14,14 +14,19 @@ says the rules were released:
 cd firebase && npx -y firebase-tools@15.36.0 deploy --only firestore:rules
 ```
 
+## Main ruleset
+
+`main` is protected by the ruleset "protect main"
+(https://github.com/jmadkins99/kanban/rules/27327671).
+
 ## Prod
 
 Prod board, History or write rates: `docs/prod-tools/`.
 
 ## Screenshot tool
 
-Screenshot the changed screens at phone (390×844) and desktop (1280×800)
-sizes with `tests/shots.js`:
+When the web-app playbook's screenshot check applies, take the shots with
+`tests/shots.js` at phone (390×844) and desktop (1280×800) sizes:
 
 ```bash
 node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--themes dark,light] [--sizes desktop,half,phone] [--deck <n>]
@@ -36,10 +41,7 @@ of the board.
 
 ## Tests
 
-Mechanics: `tests/README.md`. Locally, run only the cases your ticket touches
-(`cd tests && bash run.sh <pattern>`); run `bash all.sh` only when Josh asks or
-a change reaches every case. `all.sh` also keeps `sync.log` in
-`tests/.last-run/`.
+The tests' mechanics, and which suite to run when, are in `tests/README.md`.
 
 ## Finding your way in index.html
 
