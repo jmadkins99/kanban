@@ -34,13 +34,15 @@ sizes with `tests/shots.js`, and show them to Josh per the root AGENTS.md
 (Showing Josh screenshots):
 
 ```bash
-node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--themes dark,light]
+node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--themes dark,light] [--sizes desktop,half,phone] [--deck <n>]
 ```
 
 The seed file holds the board's `{ title, lists }` as `seedBoard` takes it. It
 writes, per theme, a desktop shot of the whole board and one phone shot per
 List (the phone shows one List per screen), `--lists` picking Lists by
-position from 1, and prints each path.
+position from 1, and prints each path. `--sizes` adds `half` (640×800), and
+`--deck <n>` shoots List n's Play deck (open, DONE and EXIT revealed) instead
+of the board.
 Don't push until Josh says it looks good. A change the tests fully cover needs
 no check.
 
