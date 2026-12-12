@@ -23,6 +23,9 @@
  *	  frozen tab, no signal, a write queued offline in an earlier session)
  *	  can't overwrite a newer one. After a refusal nothing goes up until
  *	  the cloud's board is on this device, even a save made since.
+ *	  The board a refused write rolls back to isn't taken (or saved as a
+ *	  revision), even when the refusal comes in a later open: the cloud's
+ *	  board, from the server, is.
  *	- So when two devices edit at once, a save made on an older board than
  *	  the cloud's loses, even when it's the later save: the cloud's board
  *	  lands over it once any Card edit ends, and its push, if still
@@ -159,6 +162,7 @@
 		var origin = null;  // canon() of that board: a cloud board with the same content, under any rev, is one this device's board was made from too
 		var seen   = null;  // the rev of the cloud board it last saw
 		var stale  = false; // a write was refused: nothing goes up until the cloud's board is on this device
+		var queued = false; // a write of this device's is pending, maybe queued in an earlier open: until the server's board arrives, the cache's may be the one its refusal rolled back to
 		var known  = false; // whether the cloud's board is known yet (never push blind)
 		var timer  = null;
 		var fresh;          // resolves sync.boardFresh: the server's board has been seen
@@ -297,14 +301,27 @@
 		boardRef.onSnapshot({ includeMetadataChanges: true }, function (snap) {
 			trace(function () {
 				return 'snapshot: hasPendingWrites=' + snap.metadata.hasPendingWrites + ' fromCache=' + snap.metadata.fromCache +
-					' rev=' + (snap.exists ? snap.data().rev || null : 'none') + ' stale=' + stale + ' batched=' + (timer != null);
+					' rev=' + (snap.exists ? snap.data().rev || null : 'none') + ' stale=' + stale + ' queued=' + queued + ' batched=' + (timer != null);
 			});
 
 			if (! snap.metadata.fromCache) // its callbacks run after this one, once the board is applied
 				fresh();
 
 			if (snap.metadata.hasPendingWrites) // our own write, not news
+			{
+				queued = true;
 				return;
+			}
+
+			// A cache board after our own pending write is the one that
+			// write's refusal rolled back to, or the write's own board
+			// before the server confirms it: wait for the server's. After a
+			// reload the refusal's handler is gone and `stale` is never
+			// set, so this is what keeps the rolled-back board from being
+			// saved as a revision of its own (#108).
+			if (queued && snap.metadata.fromCache)
+				return;
+			queued = false;
 
 			if (! snap.exists)
 			{
