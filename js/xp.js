@@ -1,7 +1,7 @@
 /*
  *	XP, and the experience bar along the bottom of the screen: a CSS
  *	recreation of World of Warcraft classic's (20 "bubbles", purple fill,
- *	grey bevelled frame, "Lvl 2, XP 290/900, 30%"), no Blizzard assets.
+ *	grey bevelled frame, "Lvl 2, XP 1,000/11,730, 8%"), no Blizzard assets.
  *
  *	Total XP = banked XP + the XP of the cards sitting in Done lists.
  *	- A card moved into Done earns XP (stored on the card as xp + xpId).
@@ -85,9 +85,9 @@
 		$bar.find('.xp-bar__text').text('Lvl ' + p.level + ', XP ' + fmt(p.into) + '/' + fmt(p.need) + ', ' + Math.floor(p.pct) + '%');
 
 		var pct = p.pct + '%';
-		if (shown && p.level > shown.level)
+		if (shown && p.level > shown.level && ! matchMedia('(prefers-reduced-motion: reduce)').matches)
 		{
-			// Fill to the end, snap to empty, then grow: never animate backwards on a level-up.
+			// Fill to the end, snap to empty, then grow: never animate backwards on a level-up. (Reduced motion has no fill transition to wait for, so it skips this.)
 			$bar.css('--xp-pct', '100%');
 			$fill.one('transitionend', function () {
 				$fill.css('transition', 'none');
