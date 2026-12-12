@@ -305,17 +305,19 @@ scenario('stale save then saved again', () =>
         saveBoard();
         return firebase.firestore().enableNetwork();
     })));
-// The reopened B's listener is held back for its first 3 s, as a slow
+// The reopened B's listener is held back for 3 s from its first request, as a slow
 // network can, so the refusal of B's queued write lands before the cloud's
 // board does. B then gets the board that write rolls back to (A's older
 // one, from its cache) on its own, and must not save it as a revision.
 scenario('stale save sent next open', () =>
     staleSaveRefused('saved on B, sent next open', async () => {
         const hold = await b.page.evaluateOnNewDocument(() => {
-            const until = Date.now() + 3000, fetch = window.fetch;
+            const fetch = window.fetch;
+            let until = null; // 3 s after the first Listen request, however slowly the page started
             window.fetch = function (req) {
-                const url = String(req && req.url || req);
-                const wait = url.includes('/Listen/channel') ? until - Date.now() : 0;
+                if (! String(req && req.url || req).includes('/Listen/channel')) return fetch.apply(this, arguments);
+                if (until == null) until = Date.now() + 3000;
+                const wait = until - Date.now();
                 if (wait <= 0) return fetch.apply(this, arguments);
                 return new Promise((r) => setTimeout(r, wait)).then(() => fetch.apply(this, arguments));
             };
