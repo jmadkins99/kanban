@@ -258,7 +258,7 @@ scenario('arrival', async () => {
 // refused: here B was offline while A moved a Card. `resume` brings B
 // back: its network again, or a later open that sends the write
 // queued offline.
-async function staleSaveRefused(edit, resume, batched, reloads) {
+async function staleSaveRefused(edit, resume, batched) {
     await freshBoard();
     await b.page.evaluate(() => firebase.firestore().disableNetwork());
     const t = await a.page.evaluate(() => NB.board.lists[0].notes[NB.board.lists[0].notes.length - 1].text);
@@ -276,22 +276,18 @@ async function staleSaveRefused(edit, resume, batched, reloads) {
     assert.ok(has(await boardOf(a.page), 1, t), 'so does A');
     assert.ok(has(await boardOf(b.page), 1, t), 'and B takes it');
     // B took the cloud's board as a new revision, so Undo on B still gets back what B had.
-    // Newest first, B's history is [the cloud's board, B's own, ...]. When B's
-    // queued write is refused after a reload, B first sees the board that
-    // write rolled back to (A's older one, from its cache, without A's move
-    // or B's edit) and saves it as a revision too, before the cloud's
-    // board lands: [the cloud's board, the rolled-back one, B's own, ...].
+    // Newest first, B's history is [the cloud's board, B's own, ...], even
+    // when B's queued write is refused after a reload: the board that write
+    // rolls back to (A's older one, from B's cache) isn't saved as a
+    // revision of its own (#108).
     const revs = await b.page.evaluate(() => {
         const last = (l) => { const c = l[l.length - 1].notes; return c.length ? c[c.length - 1].text : null; };
         return NB.storage.getBoardIndex().get(NB.board.id).history // newest first
             .map((r) => { const l = NB.storage.loadBoard(NB.board.id, r).lists; return { last: last(l), todo: l[1].notes.map((n) => n.text) }; });
     });
     const lasts = JSON.stringify(revs.map((r) => r.last));
-    const rolledBack = reloads && revs[1] && revs[1].last != edit && ! revs[1].todo.includes(t);
-    const ownAt = rolledBack ? 2 : 1;
-    assert.strictEqual(revs[ownAt] && revs[ownAt].last, edit, "Undo has B's own: " + lasts);
-    if (rolledBack)
-        assert.ok(revs[0].todo.includes(t), "the rolled-back board is followed by the cloud's: " + lasts);
+    assert.ok(revs[0].todo.includes(t), "B's newest revision is the cloud's board: " + lasts);
+    assert.strictEqual(revs[1] && revs[1].last, edit, "Undo has B's own next: " + lasts);
 }
 
 scenario('stale save offline', () =>
@@ -309,11 +305,27 @@ scenario('stale save then saved again', () =>
         saveBoard();
         return firebase.firestore().enableNetwork();
     })));
+// The reopened B's listener is held back for 3 s from its first request, as a slow
+// network can, so the refusal of B's queued write lands before the cloud's
+// board does. B then gets the board that write rolls back to (A's older
+// one, from its cache) on its own, and must not save it as a revision.
 scenario('stale save sent next open', () =>
     staleSaveRefused('saved on B, sent next open', async () => {
+        const hold = await b.page.evaluateOnNewDocument(() => {
+            const fetch = window.fetch;
+            let until = null; // 3 s after the first Listen request, however slowly the page started
+            window.fetch = function (req) {
+                if (! String(req && req.url || req).includes('/Listen/channel')) return fetch.apply(this, arguments);
+                if (until == null) until = Date.now() + 3000;
+                const wait = until - Date.now();
+                if (wait <= 0) return fetch.apply(this, arguments);
+                return new Promise((r) => setTimeout(r, wait)).then(() => fetch.apply(this, arguments));
+            };
+        });
         await b.reload();
+        await b.page.removeScriptToEvaluateOnNewDocument(hold.identifier);
         assert.strictEqual(await ready(b.page), 'signed-in');
-    }, false, true));
+    }));
 
 scenario('same board saved on both', async () => {
     await freshBoard();
