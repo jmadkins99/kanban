@@ -1,7 +1,7 @@
-// The board has one look: dark, sized from the screen (#150). Nullboard's
-// light theme and its Font size, Line height and List width settings are
-// gone, and any of them saved earlier is cleared on load and no longer
-// changes the board. UI preferences keep only kanban's own XP bars row.
+// The board has one look: dark, sized from the screen (#150). A theme,
+// font, font size, line height or List width an older version saved is
+// cleared on load and doesn't change the board, and UI preferences show only
+// kanban's own XP bars row.
 const assert = require('assert');
 const { openApp } = require('../lib');
 
@@ -9,7 +9,7 @@ const { openApp } = require('../lib');
 // sizes chosen in UI preferences.
 const OLD_PREFS = () => {
     if (!localStorage.getItem('nullboard.config'))
-        localStorage.setItem('nullboard.config', JSON.stringify({ theme: null, fontName: 'Georgia', fontSize: 16, lineHeight: 30, listWidth: 300, maxUndo: 50 }));
+        localStorage.setItem('nullboard.config', JSON.stringify({ theme: null, fontName: 'Georgia', fontSize: 16, lineHeight: 30, listWidth: 300, maxUndo: 30 }));
 };
 
 (async () => {
@@ -26,7 +26,7 @@ const OLD_PREFS = () => {
 
         for (const k of ['theme', 'fontName', 'fontSize', 'lineHeight', 'listWidth'])
             assert.ok(!(k in r.stored), `the saved "${k}" is cleared`);
-        assert.strictEqual(r.stored.maxUndo, 50, 'other settings stay');
+        assert.strictEqual(r.stored.maxUndo, 30, 'other settings stay');
         assert.strictEqual(r.fs, '11.00', 'the font size follows the 1080p screen');
         assert.strictEqual(r.lh, 13.75, 'the line height follows the font size');
         assert.strictEqual(r.lw, 282, 'the List width follows the font size');

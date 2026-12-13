@@ -9,6 +9,7 @@ const { openApp } = require('../lib');
     const { page } = app;
     try {
         const r = await page.evaluate(() => ({
+            background: getComputedStyle(document.body).backgroundColor,
             accent: document.documentElement.style.getPropertyValue('--accent'),
             today: window.accentColor.paletteFor(new Date()).accent,
             pinned: [new Date(2026, 10, 15), new Date(2026, 0, 1), new Date(2027, 5, 30)]
@@ -17,6 +18,7 @@ const { openApp } = require('../lib');
             fontPicker: $('.switch-font').length,
         }));
 
+        assert.strictEqual(r.background, 'rgb(5, 5, 16)', 'the page is dark');
         assert.strictEqual(r.accent, r.today, "today's palette is applied");
         assert.deepStrictEqual(r.pinned, ['Teal', 'Steel', 'Indigo'], 'same rotation as gym-tracker');
         assert.strictEqual(r.themeToggle, 0, 'no light/dark toggle');

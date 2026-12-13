@@ -788,12 +788,12 @@
 			{
 				this.conf = Object.assign(new AppConfig(), conf);
 
-				// Nullboard's light theme, font and size settings are gone
-				// (#150): the board is dark and sized from the screen.
-				var gone = [ 'theme', 'fontName', 'fontSize', 'lineHeight', 'listWidth' ]
+				// The board is always dark and sized from the screen (#150), so
+				// a theme, font or size an older version saved is dropped.
+				var obsolete = [ 'theme', 'fontName', 'fontSize', 'lineHeight', 'listWidth' ]
 					.filter(k => k in this.conf);
-				gone.forEach(k => delete this.conf[k]);
-				if (gone.length)
+				obsolete.forEach(k => delete this.conf[k]);
+				if (obsolete.length)
 					this.setJson('config', this.conf);
 			}
 			else
