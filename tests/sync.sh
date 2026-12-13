@@ -3,7 +3,8 @@
 # starts the auth and Firestore emulators with this repo's firestore.rules and
 # stops them afterwards. Needs Java 21+. Exits non-zero if any case fails.
 # `SYNC_ONLY=<text> bash sync.sh` runs the shared setup and only the
-# scenarios whose name contains <text>, and lists the ones it ran.
+# scenarios whose name contains <text>; `SYNC_SHARD=i/3` only shard i's. Every
+# run lists the scenarios it ran, each with its shard.
 # Run by hand it takes the machine-wide test lock first, like run.sh; all.sh,
 # which already holds it, sets TEST_LOCK_HELD=1.
 # Each FLAKY-MARKER line in sync's output (lib.js's board-shown helper reloaded)
@@ -33,7 +34,7 @@ fi
 
 cd ../firebase || exit 1  # firebase-tools reads firebase.json from here
 
-name="sync/sync.js${SYNC_ONLY:+ (SYNC_ONLY=$SYNC_ONLY)}"
+name="sync/sync.js${SYNC_SHARD:+ (SYNC_SHARD=$SYNC_SHARD)}${SYNC_ONLY:+ (SYNC_ONLY=$SYNC_ONLY)}"
 
 # The emulators' start-up chatter goes to a log, shown only if sync fails.
 # Run in the background and waited for, so a TERM is acted on at once.
@@ -44,7 +45,7 @@ EMU_PID=$!
 if wait "$EMU_PID"; then
     EMU_PID=''
     echo "PASS  $name"
-    [ -z "${SYNC_ONLY:-}" ] || grep '^scenario: ' "$log" | sed 's/^/      /'
+    grep '^scenario: ' "$log" | sed 's/^/      /'
     flaky_lines "$log" warn
 else
     EMU_PID=''

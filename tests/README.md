@@ -1,8 +1,8 @@
 # Running kanban's tests
 
-Run everything from this folder (`cd tests`). `npm ci` runs by itself when `node_modules` is missing or lacks a package that `package.json` names. CI is the gate: its required `test` job joins lint, the E2E cases in 4 shards, sync and the runner self-test.
+Run everything from this folder (`cd tests`). `npm ci` runs by itself when `node_modules` is missing or lacks a package that `package.json` names. CI is the gate: its required `test` job joins lint, the E2E cases in 4 shards, sync in 3 shards and the runner self-test.
 
-A run can take minutes, and a slow one is not stuck. Wait for it to finish, in the foreground or in one blocking wait, instead of stopping it. Rough times on CI: lint about 15 seconds, a case shard under a minute, `check-runner.sh` about 2 minutes, `sync.sh` about 3 minutes and `all.sh` about 3 minutes. Locally they take longer, plus any wait for the machine-wide lock while another run holds it.
+A run can take minutes, and a slow one is not stuck. Wait for it to finish, in the foreground or in one blocking wait, instead of stopping it. Rough times on CI: lint about 15 seconds, a case shard under a minute, `check-runner.sh` about 2 minutes, `sync.sh` about 3.5 minutes (a CI sync shard about 1.5) and `all.sh` about 3 minutes. Locally they take longer, plus any wait for the machine-wide lock while another run holds it.
 
 ## The E2E cases: `run.sh`
 
@@ -49,7 +49,9 @@ gym-tracker's `tests/run.sh` is the twin of this runner (this one was copied fro
 
 `bash sync.sh` runs `sync/sync.js` inside `firebase emulators:exec` (auth and Firestore emulators with this repo's `firestore.rules`) and needs Java 21+. It prints `PASS` or `FAIL` and, on failure, the emulators' log. That log is kept in `tests/sync-emulators.log` after a pass too, and it holds every page's `[sync]` lines, the board listener's trace included (sync turns the trace on), so read it there instead of making a passing run fail to see them.
 
-`SYNC_ONLY=<text> bash sync.sh` runs sync's shared setup (sign-ins, first upload, History import) plus only the scenarios whose name contains `<text>`, each from its own fresh board, and lists the ones it ran. The setup prints a `setup:` line before each step and each scenario prints a `scenario:` line, so a log says where it was.
+`SYNC_ONLY=<text> bash sync.sh` runs sync's shared setup (sign-ins, first upload, History import) plus only the scenarios whose name contains `<text>`, each from its own fresh board. Every run lists the scenarios it ran, each with its shard (`scenario: live board [shard 1/3]`), and the emulator log has a `scenario done:` line with each one's seconds.
+
+CI runs sync as 3 shards: `SYNC_SHARD=i/3 bash sync.sh` runs shard i's scenarios, and with `SYNC_ONLY` the ones in both. Each scenario's shard number is its first argument in `sync/sync.js`, picked from measured times so the shards take about the same (about 50s each plus about 20s of shared setup); rebalance by editing the numbers. A shard number outside 1-3, an empty selection or a `SYNC_SHARD` that isn't `i/3` fails loudly, and `rules` stays last in its shard. `check-sync-shards.sh` (run by `lint.sh`, no emulator) checks that the shards together run each scenario once. The setup prints a `setup:` line before each step and each scenario prints a `scenario:` line, so a log says where it was.
 
 Each `FLAKY-MARKER:` line in sync's output becomes a `FLAKY  sync: board-shown reload in <setup step or scenario>` line after the verdict. In `all.sh`, sync's output is printed after the cases, saved as `.last-run/sync.log`, and its FLAKY lines are added to `summary.txt`.
 

@@ -70,9 +70,14 @@ jobs:
         run: bash run.sh
 
   sync:
+    name: sync (shard ${{ matrix.shard }}/3)
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false # a red shard must not hide what the others found
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -82,8 +87,19 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Sync tests on the Firebase emulators (tests/sync.sh, the same command as locally)
+      # Separate steps so the log times each part of the setup on its own.
+      - name: Install the test dependencies
         working-directory: tests
+        run: npm ci --silent --no-audit --no-fund
+      - name: Download firebase-tools and the Firestore emulator
+        working-directory: firebase
+        run: |
+          npx -y firebase-tools@15.36.0 --version
+          npx -y firebase-tools@15.36.0 setup:emulators:firestore
+      - name: Sync tests on the Firebase emulators, one shard of three (tests/sync.sh, the same command as locally, plus SYNC_SHARD)
+        working-directory: tests
+        env:
+          SYNC_SHARD: ${{ matrix.shard }}/3
         run: bash sync.sh
 
   # The runner's own self-test (tests/check-runner.sh): pass, fail, FLAKY,
