@@ -47,11 +47,15 @@ gym-tracker's `tests/run.sh` is the twin of this runner (this one was copied fro
 
 ## Cloud sync: `sync.sh`
 
-`bash sync.sh` runs `sync/sync.js` inside `firebase emulators:exec` (auth and Firestore emulators with this repo's `firestore.rules`) and needs Java 21+. It prints `PASS` or `FAIL` and, on failure, the emulators' log (kept in `tests/sync-emulators.log`).
+`bash sync.sh` runs `sync/sync.js` inside `firebase emulators:exec` (auth and Firestore emulators with this repo's `firestore.rules`) and needs Java 21+. It prints `PASS` or `FAIL` and, on failure, the emulators' log. That log is kept in `tests/sync-emulators.log` after a pass too, and it holds every page's `[sync]` lines, the board listener's trace included (sync turns the trace on), so read it there instead of making a passing run fail to see them.
 
 `SYNC_ONLY=<text> bash sync.sh` runs sync's shared setup (sign-ins, first upload, History import) plus only the scenarios whose name contains `<text>`, each from its own fresh board, and lists the ones it ran. The setup prints a `setup:` line before each step and each scenario prints a `scenario:` line, so a log says where it was.
 
 Each `FLAKY-MARKER:` line in sync's output becomes a `FLAKY  sync: board-shown reload in <setup step or scenario>` line after the verdict. In `all.sh`, sync's output is printed after the cases, saved as `.last-run/sync.log`, and its FLAKY lines are added to `summary.txt`.
+
+### Forcing an event order
+
+A sync bug that hangs on which of two Firestore events lands first (a write's refusal, the server's board) may never show on a fast local machine. Force the order instead of rerunning. The SDK talks to the emulators over `fetch`, not `XMLHttpRequest`, and passes `Request` objects, so read the URL as `req.url`. To make the listener lose a race, wrap `window.fetch` with `page.evaluateOnNewDocument` before a reload and hold requests to `/Listen/channel` for a few seconds from the first one. The scenario `stale save sent next open` does this.
 
 ### The local Firebase SDK copy
 
