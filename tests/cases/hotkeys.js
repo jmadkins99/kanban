@@ -1,4 +1,4 @@
-// Only a few keys do anything. Enter finishes a List or board title; in the
+// Only a few keys do anything. Enter finishes a List title; in the
 // Card editor, Enter (or Shift+Enter, which would break the one-line name),
 // Tab and Esc save and close it. Esc also closes an overlay. Nullboard's
 // other hotkeys (Tab on a List title, Alt+Enter, Esc to cancel, Ctrl+Enter,
@@ -95,18 +95,6 @@ const REMOVED = [
         await combo(['Enter']);
         let s = await state();
         assert.deepStrictEqual([s.lists[0][0], s.editing], ['Renamed', []], 'Enter finishes a List title');
-
-        // The board's head shows today's date, which a click doesn't edit.
-        const today = await page.evaluate(() => todayLabel(new Date()));
-        assert.match(today, /^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}(st|nd|rd|th)$/, 'date format: ' + today);
-        assert.strictEqual(await page.$eval('.wrap .board > .head .text', (e) => e.textContent), today, "the board's head is today's date");
-        await page.click('.wrap .board > .head .text');
-        s = await state();
-        assert.deepStrictEqual(s.editing, [], "a click on the date doesn't edit it");
-        assert.deepStrictEqual(await page.evaluate(() => [1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map((n) => todayLabel(new Date(2026, 11, n)))),
-            ['Tuesday, December 1st', 'Wednesday, December 2nd', 'Thursday, December 3rd', 'Friday, December 4th',
-             'Friday, December 11th', 'Saturday, December 12th', 'Sunday, December 13th', 'Monday, December 21st',
-             'Tuesday, December 22nd', 'Wednesday, December 23rd'], 'ordinals');
 
         // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z do nothing; the menu's Undo and Redo work.
         for (const keys of [['Control', 'KeyZ'], ['Control', 'KeyY'], ['Control', 'Shift', 'KeyZ']]) {

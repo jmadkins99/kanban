@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=25"></script>
+  <script src="js/accentColor.js?v=26"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=25">
+  <link rel="stylesheet" href="css/kanban.css?v=26">
 
 </head>
 <body>
@@ -232,13 +232,13 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=25"></script>
+<script src="extras/jquery-3.6.0.min.js?v=26"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=25"></script>
-<script src="js/schedule.js?v=25"></script>
-<script src="js/due.js?v=25"></script>
-<script src="js/group.js?v=25"></script>
-<script src="js/playdeck.js?v=25"></script>
+<script src="js/priority.js?v=26"></script>
+<script src="js/schedule.js?v=26"></script>
+<script src="js/due.js?v=26"></script>
+<script src="js/group.js?v=26"></script>
+<script src="js/playdeck.js?v=26"></script>
 
 <script type="text/javascript">
 
@@ -1511,23 +1511,6 @@
 	// A Card that has just turned Late moves up its List.
 	var lateUnsorted = false;
 
-	// The board's head shows today's date, e.g. "Sunday, December 13th",
-	// in place of the board's name.
-	function todayLabel(d)
-	{
-		var n = d.getDate();
-		var th = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th';
-		return d.toLocaleDateString('en-US', { weekday: 'long' }) + ', ' +
-		       d.toLocaleDateString('en-US', { month: 'long' }) + ' ' + n + th;
-	}
-
-	function showToday($scope)
-	{
-		var $t = $scope.find('.head .today');
-		var label = todayLabel(new Date());
-		if ($t.text() != label) $t.text(label);
-	}
-
 	function tickTimers()
 	{
 		showToday($('.wrap .board')); // turns over at midnight
@@ -1771,7 +1754,6 @@
 		var $b_lists = $b.find('.lists');
 
 		$b[0].board_id = board.id;
-		showToday($b);
 
 		orderBoard(board); // undo, redo, sync and imports all land here
 
@@ -2330,6 +2312,24 @@
 		$link.attr('href', link);
 	}
 
+	// @section Board head: today's date
+	// The board's head shows today's date, e.g. "Sunday, December 13th".
+	// It isn't editable; tickTimers keeps it current past midnight.
+	function dateLabel(d)
+	{
+		var n = d.getDate();
+		var suffix = (n >= 11 && n <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th';
+		return d.toLocaleDateString('en-US', { weekday: 'long' }) + ', ' +
+		       d.toLocaleDateString('en-US', { month: 'long' }) + ' ' + n + suffix;
+	}
+
+	function showToday($scope)
+	{
+		var $t = $scope.find('.head .today');
+		var label = dateLabel(new Date());
+		if ($t.text() != label) $t.text(label);
+	}
+
 	// @section Generic utils
 	/*
 	 *	generic utils
@@ -2391,9 +2391,9 @@
 		});
 	}
 
-	// @section Editing: List and board titles
+	// @section Editing: List titles
 	/*
-	 *	editing: a List or board title in place, a Card in the Card editor
+	 *	editing: a List title in place, a Card in the Card editor
 	 */
 	function startEditing($text, ev)
 	{
@@ -2610,9 +2610,6 @@
 
 			if (due)
 				applyDue($item, due);
-
-			if ($item.parent().hasClass('board'))
-				NB.board.title = text_now;
 
 			updatePageTitle();
 			saveBoard();
@@ -3120,7 +3117,7 @@
 		if ($(this).closest('.card').length) // cards: a click opens the card menu, whose Edit edits
 			return;
 
-		if ($(this).hasClass('today')) // the board's head is today's date, not an editable name
+		if ($(this).hasClass('today')) // the board's head is today's date, which doesn't edit
 			return;
 
 		startEditing($(this), ev);
@@ -3134,7 +3131,7 @@
 	});
 
 	//
-	// Enter, on its own, finishes a List or board title, and saves and closes the Card editor.
+	// Enter, on its own, finishes a List title, and saves and closes the Card editor.
 	$('.wrap').on('keydown', '.board .edit', function(ev){
 
 		var plain = ! (ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey);
@@ -3165,7 +3162,7 @@
 	});
 
 	//
-	// Clicking away from a List or board title ends editing it. (A Card's
+	// Clicking away from a List title ends editing it. (A Card's
 	// editor closes on a click outside it, Enter, Tab, Esc or Back.)
 	$('.wrap').on('focusout', '.board .head .edit', function(ev){
 		if (document.activeElement != this)
@@ -3690,11 +3687,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=25"></script>
-<script src="js/celebrate.js?v=25"></script>
-<script src="js/ranks.js?v=25"></script>
-<script src="js/levelup.js?v=25"></script>
-<script src="js/xp.js?v=25"></script>
-<script src="js/sync.js?v=25"></script>
+<script src="js/cardmenu.js?v=26"></script>
+<script src="js/celebrate.js?v=26"></script>
+<script src="js/ranks.js?v=26"></script>
+<script src="js/levelup.js?v=26"></script>
+<script src="js/xp.js?v=26"></script>
+<script src="js/sync.js?v=26"></script>
 
 </html>

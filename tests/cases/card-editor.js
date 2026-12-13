@@ -3,7 +3,7 @@
 // Card's name, its Priority as four big buttons, the Schedule line while
 // Recurring is picked, and Delete. There's no Done: a tap outside it, Enter
 // or Back saves and closes. Its inputs are 16px or more, so iOS doesn't zoom
-// in, and neither do List and board titles. Desktop uses the same editor
+// in, and neither do List titles. Desktop uses the same editor
 // (see card-editor-desktop).
 // Cards are saved as `notes`, Nullboard's name, so old boards, History days and export files load without a migration.
 const assert = require('assert');
@@ -164,9 +164,9 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
         assert.strictEqual(await page.evaluate(() => !! (history.state && history.state.cardEditor)), false, 'a tap outside takes back its history entry');
         assert.ok(await page.evaluate(() => $('.wrap .board').length == 1), 'still on the board');
 
-        // Nothing zooms: List and board titles are 16px on a touch screen.
+        // Nothing zooms: List titles are 16px on a touch screen.
         const titles = await page.evaluate(() => $('.wrap .board .head .edit').map((_, i) => parseFloat(getComputedStyle(i).fontSize)).get());
-        assert.ok(titles.length > 1 && titles.every((s) => s >= 16), 'List and board title inputs are 16px or more: ' + titles);
+        assert.ok(titles.length > 1 && titles.every((s) => s >= 16), 'List title inputs are 16px or more: ' + titles);
         await addCard(0);
         assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.activeElement).fontSize)) >= 16, "the editor's name box is 16px or more");
         await tapOutside();
