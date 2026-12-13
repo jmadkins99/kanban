@@ -23,7 +23,10 @@
 // then the scenarios in order. Each one starts from the demo board (see
 // freshBoard), so none depends on what an earlier one left.
 // `SYNC_ONLY=<text> bash sync.sh` runs the setup and only the scenarios
-// whose name contains <text>.
+// whose name contains <text>; `SYNC_SHARD=i/3` only shard i's scenarios (both
+// together: those in shard i whose name contains <text>). `SYNC_LIST=1` just
+// prints "shard: name" lines for the selection, with no emulator (check-sync-shards.sh
+// calls it, through lint.sh, to check the shards together run each scenario once).
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -181,11 +184,18 @@ async function settled() {
 }
 
 // Run in this order, each from its own freshBoard; `rules` signs B out, so
-// it goes last.
+// it goes last. Each has a shard number, 1 to SHARDS, chosen by its measured
+// time so CI's shards finish close together; `SYNC_SHARD=i/SHARDS` runs shard
+// i's scenarios. Rebalance by editing the numbers.
+const SHARDS = 3;
 const scenarios = [];
-const scenario = (name, fn) => scenarios.push({ name, fn });
+const scenario = (name, shard, fn) => {
+    if (! Number.isInteger(shard) || shard < 1 || shard > SHARDS)
+        throw new Error('scenario "' + name + '" needs a shard from 1 to ' + SHARDS + ', got ' + shard);
+    scenarios.push({ name, shard, fn });
+};
 
-scenario('live board', async () => {
+scenario('live board', 1, async () => {
     await freshBoard();
     // An edit on A shows up on B without a reload.
     await editFirstCard(a.page, 'live from A');
@@ -195,7 +205,7 @@ scenario('live board', async () => {
     assert.strictEqual(await b.page.evaluate(() => NB.board.day), await a.page.evaluate(() => NB.board.day), 'B has the day A stamped the board with');
 });
 
-scenario('edit in progress', async () => {
+scenario('edit in progress', 2, async () => {
     await freshBoard();
     // B's board landing while A edits a Card waits for the edit, so the
     // Card isn't yanked from under the cursor. Then A's save, made on the
@@ -223,7 +233,7 @@ scenario('edit in progress', async () => {
     }), 'typed on A', "Undo on A gets back A's edit");
 });
 
-scenario('priority', async () => {
+scenario('priority', 3, async () => {
     await freshBoard('live from A');
     // Both pages trace their board snapshots; a page without the flag doesn't.
     const snapshots = (lines) => lines.filter((l) => l.startsWith('[sync] trace snapshot')).length;
@@ -244,7 +254,7 @@ scenario('priority', async () => {
     await waitFor(b.page, (since) => NB.board.lists[0].notes[0].criticalSince == since, since);
 });
 
-scenario('arrival', async () => {
+scenario('arrival', 3, async () => {
     await freshBoard();
     // So does each Card's Arrival: a Card A moves lands in the same place on B.
     const order = (page) => page.evaluate(() => NB.board.lists.map((l) => l.notes.map((n) => [n.text, n.priority, n.arrival])));
@@ -290,16 +300,16 @@ async function staleSaveRefused(edit, resume, batched) {
     assert.strictEqual(revs[1] && revs[1].last, edit, "Undo has B's own next: " + lasts);
 }
 
-scenario('stale save offline', () =>
+scenario('stale save offline', 2, () =>
     staleSaveRefused('saved on B offline', () => b.page.evaluate(() => firebase.firestore().enableNetwork())));
 // B back within a second of its save: the cloud's board lands while that
 // save's push is still batched, and the save, made on B's older board,
 // doesn't go up.
-scenario('stale save back at once', () =>
+scenario('stale save back at once', 3, () =>
     staleSaveRefused('saved on B, back at once', () => b.page.evaluate(() => firebase.firestore().enableNetwork()), true));
 // B saving again just before it's back doesn't let its stale board win:
 // that save's push is still batched when the refusal lands.
-scenario('stale save then saved again', () =>
+scenario('stale save then saved again', 3, () =>
     staleSaveRefused('saved on B, then saved again', () => b.page.evaluate(() => {
         setText($('.wrap .board .list').eq(2).find('.card .text').first(), 'saved again on B');
         saveBoard();
@@ -309,7 +319,7 @@ scenario('stale save then saved again', () =>
 // network can, so the refusal of B's queued write lands before the cloud's
 // board does. B then gets the board that write rolls back to (A's older
 // one, from its cache) on its own, and must not save it as a revision.
-scenario('stale save sent next open', () =>
+scenario('stale save sent next open', 1, () =>
     staleSaveRefused('saved on B, sent next open', async () => {
         const hold = await b.page.evaluateOnNewDocument(() => {
             const fetch = window.fetch;
@@ -327,7 +337,7 @@ scenario('stale save sent next open', () =>
         assert.strictEqual(await ready(b.page), 'signed-in');
     }));
 
-scenario('same board saved on both', async () => {
+scenario('same board saved on both', 2, async () => {
     await freshBoard();
     // A and B save the same board, B's write lands first, and A saves
     // again before its own write of that board is refused. A's later save
@@ -363,7 +373,7 @@ scenario('same board saved on both', async () => {
     assert.strictEqual(await a.page.evaluate(() => NB.board.revision), revisionBefore + 2, "no other board landed on A");
 });
 
-scenario('another sort', async () => {
+scenario('another sort', 1, async () => {
     await freshBoard();
     // A sorts its Lists another way, as a tab still on an older version
     // does (the Backlog order changed in #88). B moves a Card; A takes
@@ -396,7 +406,7 @@ scenario('another sort', async () => {
     }
 });
 
-scenario('own echo, keys reordered', async () => {
+scenario('own echo, keys reordered', 3, async () => {
     await freshBoard();
     // The live server hands back a map's keys in its own order, not the
     // order they were written in (the emulator keeps the written order), so
@@ -448,7 +458,7 @@ scenario('own echo, keys reordered', async () => {
     }
 });
 
-scenario('recurring', async () => {
+scenario('recurring', 2, async () => {
     await freshBoard('live from A');
     // So do a Recurring Card's Schedule and Due date, and A's own copy
     // coming back from the cloud isn't taken for a change.
@@ -487,14 +497,14 @@ scenario('recurring', async () => {
     }), ['rgb(255, 86, 48)', 0], 'B shows it Late: a red icon, at the top of its List');
 });
 
-scenario('board fresh', async () => {
+scenario('board fresh', 1, async () => {
     await freshBoard();
     // Auto-submit waits for the cloud's board when signed in; that wait ends.
     assert.strictEqual(await Promise.race([b.page.evaluate(() => cloudSync.boardFresh.then(() => 'fresh')),
         new Promise((r) => setTimeout(r, 20000, 'never'))]), 'fresh', "the server's board was seen");
 });
 
-scenario('live history', async () => {
+scenario('live history', 3, async () => {
     await freshBoard('live from A');
     // B files today, A sees it; B deletes it, A loses it.
     const today = await b.page.evaluate(() => dayKey(new Date()));
@@ -505,7 +515,7 @@ scenario('live history', async () => {
     assert.ok(await a.page.evaluate((day) => loadHistory().some((e) => e.day == day), oldDay), 'other days untouched');
 });
 
-scenario('xp', async () => {
+scenario('xp', 2, async () => {
     await freshBoard();
     // XP banked on one device reaches the other (the bank merges, never overwrites).
     await a.page.evaluate(() => XP.bankCards([{ xp: 2500, xpId: 'from-a' }]));
@@ -514,7 +524,7 @@ scenario('xp', async () => {
     await waitFor(b.page, () => 'from-a' in XP.bank() && 'from-b' in XP.bank());
 });
 
-scenario('midnight', async () => {
+scenario('midnight', 1, async () => {
     await freshBoard();
     // Auto-submit only creates a History day. B sits offline across
     // midnight with yesterday's board while A files the day; when B is
@@ -556,7 +566,7 @@ scenario('midnight', async () => {
     assert.strictEqual(dayRefusalsOnB.length, refusalsBefore + 1, 'B tried once, not in a loop: ' + JSON.stringify(dayRefusalsOnB));
 });
 
-scenario('rules', async () => {
+scenario('rules', 3, async () => {
     await freshBoard('live from A');
     // Only the owner, only the app's documents; signed out sees nothing.
     const uid = await a.page.evaluate(() => firebase.auth().currentUser.uid);
@@ -582,15 +592,25 @@ scenario('rules', async () => {
 
 (async () => {
     const only = process.env.SYNC_ONLY || '';
-    const picked = scenarios.filter((s) => s.name.includes(only));
+    const shardText = process.env.SYNC_SHARD || '';
+    const m = /^(\d+)\/(\d+)$/.exec(shardText);
+    if (shardText && (! m || +m[2] !== SHARDS || +m[1] < 1 || +m[1] > SHARDS))
+        throw new Error('SYNC_SHARD must look like 2/' + SHARDS + ' (shard 2 of ' + SHARDS + '), got: ' + shardText);
+    const picked = scenarios.filter((s) => s.name.includes(only) && (! m || s.shard === +m[1]));
     if (! picked.length)
-        throw new Error('SYNC_ONLY=' + only + ' matches no scenario: ' + scenarios.map((s) => s.name).join(', '));
+        throw new Error('SYNC_ONLY=' + only + ' SYNC_SHARD=' + shardText + ' matches no scenario: ' + scenarios.map((s) => s.name).join(', '));
+    if (process.env.SYNC_LIST) {
+        for (const s of picked) console.log(s.shard + ': ' + s.name);
+        return;
+    }
     try {
         await setup();
         for (const s of picked) {
-            console.log('scenario: ' + s.name);
+            const t0 = Date.now();
+            console.log('scenario: ' + s.name + ' [shard ' + s.shard + '/' + SHARDS + ']');
             await s.fn();
             await settled();
+            console.log('scenario done: ' + s.name + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
         }
         assert.deepStrictEqual([...a.errors, ...b.errors], [], 'no page errors');
         assertSdkLocal();
