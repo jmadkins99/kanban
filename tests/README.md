@@ -75,6 +75,10 @@ The sync pages load the Firebase SDK from Google's CDN. To keep a slow CDN from 
 
 Port 8003 is kanban's dev server. gym-tracker uses 8000 and public-gym-app 8001.
 
+## `style-diff.js`: a CSS refactor meant to change no look
+
+Run it on a CSS refactor meant to change no look (folding rules, moving a section, deleting dead selectors). With an older checkout made by `git worktree add ../kanban-before origin/main`, `node style-diff.js ../../kanban-before` compares every element's computed style on a seeded board in both checkouts, in the board, editor, title-edit, all-hover and print states. It prints each difference and ends with `diffs <n>`. When the only differences are the intended ones, that counts as the tests covering the change for the web-app playbook's screenshot check. Remove the worktree afterwards.
+
 ## TDD seams
 
 The seams are agreed in advance: a rule's row in its module's table (for example `cases/due-date-rules.js`), E2E wiring checks only, and the runner self-test for the runner. See the Tests sections of `CODING_STANDARDS.md`.
