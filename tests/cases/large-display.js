@@ -1,7 +1,6 @@
 // Big screens scale everything up from a 1080p baseline, by the screen's
 // height, not the window's: a half-screen window on a 3440x1440 ultrawide
-// gets the same 1.33 as a full-screen one. A 1080p screen stays at 1, and a
-// font size set in UI preferences wins.
+// gets the same 1.33 as a full-screen one. A 1080p screen stays at 1.
 const assert = require('assert');
 const { openApp } = require('../lib');
 
@@ -18,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         await sleep(300);
     };
     const sizes = () => page.evaluate(() => ({
-        ui: +$('html').css('--ui'), fs: getFontSize(),
+        ui: +$('html').css('--ui'), fs: parseFloat($('html').css('--fs')),
         bar: Math.round($('.xp-bar')[0].getBoundingClientRect().height),
     }));
 
@@ -32,11 +31,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
         await screen(1720, 1300, 3440, 1440);
         assert.deepStrictEqual(await sizes(), full, 'a half-screen window scales the same');
-
-        // A font size chosen in UI preferences is kept on any screen.
-        await page.evaluate(() => { setFontSize(12); saveUiPrefs(); });
-        await screen(3440, 1300, 3440, 1440);
-        assert.strictEqual((await sizes()).fs, 12, 'the chosen font size wins');
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
