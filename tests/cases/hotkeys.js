@@ -1,4 +1,4 @@
-// Only a few keys do anything. Enter finishes a List or board title; in the
+// Only a few keys do anything. Enter finishes a List title; in the
 // Card editor, Enter (or Shift+Enter, which would break the one-line name),
 // Tab and Esc save and close it. Esc also closes an overlay. Nullboard's
 // other hotkeys (Tab on a List title, Alt+Enter, Esc to cancel, Ctrl+Enter,
@@ -96,23 +96,12 @@ const REMOVED = [
         let s = await state();
         assert.deepStrictEqual([s.lists[0][0], s.editing], ['Renamed', []], 'Enter finishes a List title');
 
-        // Enter finishes the board title.
-        await page.click('.wrap .board > .head .text');
-        await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
-        await page.keyboard.type('My board');
-        await combo(['Enter']);
-        s = await state();
-        assert.deepStrictEqual([s.title, s.editing], ['My board', []], 'Enter finishes the board title');
-
         // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z do nothing; the menu's Undo and Redo work.
         for (const keys of [['Control', 'KeyZ'], ['Control', 'KeyY'], ['Control', 'Shift', 'KeyZ']]) {
             const before = await state();
             await combo(keys);
             assert.deepStrictEqual(await state(), before, keys.join('+') + ' does nothing');
         }
-        await menu('undo-board');
-        await settle(page);
-        assert.notStrictEqual((await state()).title, 'My board', "the menu's Undo takes back the board title");
         await menu('undo-board');
         await settle(page);
         assert.strictEqual((await state()).lists[0][0], oldList, "the menu's Undo takes back the rename");

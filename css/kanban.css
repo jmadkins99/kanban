@@ -1631,7 +1631,7 @@ button {
 	outline: none;
 }
 
-/* and nothing else zooms either: List and board titles */
+/* and nothing else zooms either: List titles */
 @media (pointer: coarse) {
 	.board .head .edit {
 		font-size: 16px;

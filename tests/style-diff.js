@@ -7,7 +7,7 @@
 //   node tests/style-diff.js ../kanban-before
 //
 // States, each at 1280x800 and 700x800: the board, a Card's editor open,
-// the board title being edited, every :hover and :focus rule applied to every
+// a List title being edited, every :hover and :focus rule applied to every
 // element at once (rewritten as attributes), and the board with print media.
 // Elements are keyed by their path of tag, classes and index among siblings
 // with the same tag and classes, so a removed element shows as gone without
@@ -90,7 +90,7 @@ async function snapshot(root) {
             result[vp + ':editor'] = await dump(page);
             await page.keyboard.press('Escape');
             await still(page, 400);
-            await page.evaluate(() => $('.board > .head .text').click());
+            await page.evaluate(() => $('.board .list:nth-child(1) > .head .text').click());
             await still(page, 300);
             result[vp + ':headedit'] = await dump(page);
             await page.keyboard.press('Escape');

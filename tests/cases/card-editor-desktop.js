@@ -3,8 +3,8 @@
 // Enter, Tab (wherever the focus is in it), Esc and a click outside each
 // save and close it; there's no cancel. Shift+Tab doesn't.
 // Its Priority choices, the Schedule line and Delete work with a mouse. On a
-// wide window it's a sensible width. List and board titles still edit in
-// place, as they aren't Cards.
+// wide window it's a sensible width. List titles still edit in place, as
+// they aren't Cards.
 // Cards are saved as `notes`, Nullboard's name, so old boards, History days and export files load without a migration.
 const assert = require('assert');
 const { openApp, settle, sleep, clickAway, editCard } = require('../lib');
@@ -190,18 +190,17 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
         assert.deepStrictEqual(await saved(0), now.slice(1), 'and deletes the Card');
         assert.strictEqual(await page.evaluate(() => $('.card-editor-backdrop').length), 0, 'the board is no longer dimmed');
 
-        // List and board titles aren't Cards: a click edits them in place.
-        for (const [what, head] of [['a List title', '.wrap .board .list:nth-child(1) > .head'], ['the board title', '.wrap .board > .head']]) {
-            await page.click(head + ' .text');
-            await sleep(50);
-            assert.deepStrictEqual(await page.evaluate((head) => [$(head).hasClass('editing'), $(head).find('.edit').is(document.activeElement), $('.card-editor-backdrop').length], head),
-                [true, true, 0], what + ' edits in place');
-            await page.keyboard.press('End');
-            await page.keyboard.type('!');
-            await page.keyboard.press('Enter');
-            await settle(page);
-        }
-        assert.deepStrictEqual(await page.evaluate(() => [NB.board.lists[0].title.slice(-1), NB.board.title.slice(-1)]), ['!', '!'], 'both saved');
+        // A List title isn't a Card: a click edits it in place.
+        const head = '.wrap .board .list:nth-child(1) > .head';
+        await page.click(head + ' .text');
+        await sleep(50);
+        assert.deepStrictEqual(await page.evaluate((head) => [$(head).hasClass('editing'), $(head).find('.edit').is(document.activeElement), $('.card-editor-backdrop').length], head),
+            [true, true, 0], 'a List title edits in place');
+        await page.keyboard.press('End');
+        await page.keyboard.type('!');
+        await page.keyboard.press('Enter');
+        await settle(page);
+        assert.strictEqual(await page.evaluate(() => NB.board.lists[0].title.slice(-1)), '!', 'saved');
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
