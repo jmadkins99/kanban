@@ -96,13 +96,17 @@ const REMOVED = [
         let s = await state();
         assert.deepStrictEqual([s.lists[0][0], s.editing], ['Renamed', []], 'Enter finishes a List title');
 
-        // Enter finishes the board title.
+        // The board's head shows today's date, which a click doesn't edit.
+        const today = await page.evaluate(() => todayLabel(new Date()));
+        assert.match(today, /^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}(st|nd|rd|th)$/, 'date format: ' + today);
+        assert.strictEqual(await page.$eval('.wrap .board > .head .text', (e) => e.textContent), today, "the board's head is today's date");
         await page.click('.wrap .board > .head .text');
-        await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
-        await page.keyboard.type('My board');
-        await combo(['Enter']);
         s = await state();
-        assert.deepStrictEqual([s.title, s.editing], ['My board', []], 'Enter finishes the board title');
+        assert.deepStrictEqual(s.editing, [], "a click on the date doesn't edit it");
+        assert.deepStrictEqual(await page.evaluate(() => [1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map((n) => todayLabel(new Date(2026, 11, n)))),
+            ['Tuesday, December 1st', 'Wednesday, December 2nd', 'Thursday, December 3rd', 'Friday, December 4th',
+             'Friday, December 11th', 'Saturday, December 12th', 'Sunday, December 13th', 'Monday, December 21st',
+             'Tuesday, December 22nd', 'Wednesday, December 23rd'], 'ordinals');
 
         // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z do nothing; the menu's Undo and Redo work.
         for (const keys of [['Control', 'KeyZ'], ['Control', 'KeyY'], ['Control', 'Shift', 'KeyZ']]) {
@@ -110,9 +114,6 @@ const REMOVED = [
             await combo(keys);
             assert.deepStrictEqual(await state(), before, keys.join('+') + ' does nothing');
         }
-        await menu('undo-board');
-        await settle(page);
-        assert.notStrictEqual((await state()).title, 'My board', "the menu's Undo takes back the board title");
         await menu('undo-board');
         await settle(page);
         assert.strictEqual((await state()).lists[0][0], oldList, "the menu's Undo takes back the rename");

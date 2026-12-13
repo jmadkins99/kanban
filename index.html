@@ -138,8 +138,7 @@
 		<!-- templates -->
 		<div class=board>
 			<div class=head>
-				<div class=text></div>
-				<input class=edit spellcheck=false placeholder='Name of the board'>
+				<div class='text today'></div>
 				<div class=menu>
 					<a href=# class=teaser>&equiv;</a>
 					<div class=bulk>
@@ -1512,8 +1511,26 @@
 	// A Card that has just turned Late moves up its List.
 	var lateUnsorted = false;
 
+	// The board's head shows today's date, e.g. "Sunday, December 13th",
+	// in place of the board's name.
+	function todayLabel(d)
+	{
+		var n = d.getDate();
+		var th = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th';
+		return d.toLocaleDateString('en-US', { weekday: 'long' }) + ', ' +
+		       d.toLocaleDateString('en-US', { month: 'long' }) + ' ' + n + th;
+	}
+
+	function showToday($scope)
+	{
+		var $t = $scope.find('.head .today');
+		var label = todayLabel(new Date());
+		if ($t.text() != label) $t.text(label);
+	}
+
 	function tickTimers()
 	{
+		showToday($('.wrap .board')); // turns over at midnight
 		var moment = dueMoment();
 		$('.wrap .board .list').each(function(){
 			var wip = $(this).hasClass('wip-list');
@@ -1754,7 +1771,7 @@
 		var $b_lists = $b.find('.lists');
 
 		$b[0].board_id = board.id;
-		setText( $b.find('.head .text'), board.title );
+		showToday($b);
 
 		orderBoard(board); // undo, redo, sync and imports all land here
 
@@ -3101,6 +3118,9 @@
 	$('.wrap').on('click', '.board .text', function(ev){
 
 		if ($(this).closest('.card').length) // cards: a click opens the card menu, whose Edit edits
+			return;
+
+		if ($(this).hasClass('today')) // the board's head is today's date, not an editable name
 			return;
 
 		startEditing($(this), ev);

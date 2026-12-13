@@ -190,8 +190,8 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
         assert.deepStrictEqual(await saved(0), now.slice(1), 'and deletes the Card');
         assert.strictEqual(await page.evaluate(() => $('.card-editor-backdrop').length), 0, 'the board is no longer dimmed');
 
-        // List and board titles aren't Cards: a click edits them in place.
-        for (const [what, head] of [['a List title', '.wrap .board .list:nth-child(1) > .head'], ['the board title', '.wrap .board > .head']]) {
+        // A List title isn't a Card: a click edits it in place.
+        for (const [what, head] of [['a List title', '.wrap .board .list:nth-child(1) > .head']]) {
             await page.click(head + ' .text');
             await sleep(50);
             assert.deepStrictEqual(await page.evaluate((head) => [$(head).hasClass('editing'), $(head).find('.edit').is(document.activeElement), $('.card-editor-backdrop').length], head),
@@ -201,7 +201,7 @@ const EDITOR = '[role=dialog][aria-label="Card editor"]';
             await page.keyboard.press('Enter');
             await settle(page);
         }
-        assert.deepStrictEqual(await page.evaluate(() => [NB.board.lists[0].title.slice(-1), NB.board.title.slice(-1)]), ['!', '!'], 'both saved');
+        assert.strictEqual(await page.evaluate(() => NB.board.lists[0].title.slice(-1)), '!', 'saved');
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
