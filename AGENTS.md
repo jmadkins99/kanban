@@ -29,11 +29,11 @@ When the web-app playbook's screenshot check applies, take the shots with
 `tests/shots.js` at phone (390×844) and desktop (1280×800) sizes:
 
 ```bash
-node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--themes dark,light] [--sizes desktop,half,phone] [--deck <n>]
+node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--sizes desktop,half,phone] [--deck <n>]
 ```
 
 The seed file holds the board's `{ title, lists }` as `seedBoard` takes it. It
-writes, per theme, a desktop shot of the whole board and one phone shot per
+writes a desktop shot of the whole board and one phone shot per
 List (the phone shows one List per screen), `--lists` picking Lists by
 position from 1, and prints each path. `--sizes` adds `half` (640×800), and
 `--deck <n>` shoots List n's Play deck (open, DONE and EXIT revealed) instead

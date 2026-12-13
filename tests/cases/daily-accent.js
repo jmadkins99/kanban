@@ -1,4 +1,4 @@
-// The board takes gym-tracker's color for the day, in the dark theme only.
+// The board takes gym-tracker's color for the day.
 // accentColor.js is a straight copy of gym-tracker's; the pinned dates below
 // were computed from gym-tracker's own file, so a drifted copy fails here.
 const assert = require('assert');
@@ -9,7 +9,6 @@ const { openApp } = require('../lib');
     const { page } = app;
     try {
         const r = await page.evaluate(() => ({
-            dark: document.documentElement.classList.contains('theme-dark'),
             accent: document.documentElement.style.getPropertyValue('--accent'),
             today: window.accentColor.paletteFor(new Date()).accent,
             pinned: [new Date(2026, 10, 15), new Date(2026, 0, 1), new Date(2027, 5, 30)]
@@ -18,7 +17,6 @@ const { openApp } = require('../lib');
             fontPicker: $('.switch-font').length,
         }));
 
-        assert.ok(r.dark, 'dark theme always on');
         assert.strictEqual(r.accent, r.today, "today's palette is applied");
         assert.deepStrictEqual(r.pinned, ['Teal', 'Steel', 'Indigo'], 'same rotation as gym-tracker');
         assert.strictEqual(r.themeToggle, 0, 'no light/dark toggle');

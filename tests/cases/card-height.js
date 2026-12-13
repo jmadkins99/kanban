@@ -1,5 +1,4 @@
-// Every Card is two lines of its Name tall, on a phone and on a desktop, at
-// any List width, font size and line height (#96). A one-line Name sits
+// Every Card is two lines of its Name tall, on a phone and on a desktop (#96). A one-line Name sits
 // centred top to bottom and left-aligned; a longer Name is cut off after two
 // lines, and the Card editor shows it whole. The Priority icon and the WIP,
 // Critical and "Next" pills sit centred top to bottom on every Card.
@@ -59,7 +58,7 @@ const LISTS = [
         }) };
     });
 
-    const check = async (where, { short = true } = {}) => {
+    const check = async (where) => {
         const { lh, cards } = await measure();
         const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1, `${where}: ${what} (${a} vs ${b})`);
         const h = cards[0].height;
@@ -82,8 +81,8 @@ const LISTS = [
         assert.strictEqual(cardNamed(BREAKS).cut, true, `${where}: the Name with line breaks is cut off`);
         for (const n of ['call bank', 'water plants', 'write report'])
             assert.notStrictEqual(cardNamed(n).pillMid, null, `${where}: "${n}" shows its pill`);
-        // A short Name is one line, unless the List is too narrow for it.
-        if (short) assert.strictEqual(cardNamed('buy milk').lines, 1, `${where}: "buy milk" is one line`);
+        // A short Name is one line.
+        assert.strictEqual(cardNamed('buy milk').lines, 1, `${where}: "buy milk" is one line`);
     };
 
     // The Card editor shows a long Name whole, and no pill.
@@ -115,22 +114,6 @@ const LISTS = [
             await sleep(300);
             await check(size);
             await editorShowsWhole(size);
-
-            // Settings: the narrowest and widest Lists, the biggest and
-            // smallest fonts, the tallest line height, and all at once.
-            for (const [what, set, opts] of [
-                ['narrow Lists', () => setListWidth(200)],
-                ['wide Lists', () => setListWidth(400)],
-                ['big font', () => setFontSize(24)],
-                ['tall lines', () => setLineHeight(72)],
-                ['narrow Lists, big font, tall lines', () => setListWidth(200), { short: false }],
-                ['small font', () => { resetLineHeight(); setFontSize(9); }],
-            ]) {
-                await page.evaluate(set);
-                await sleep(100);
-                await check(`${size}, ${what}`, opts);
-            }
-            await page.evaluate(() => { resetFontSize(); resetLineHeight(); resetListWidth(); });
         }
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');

@@ -28,6 +28,12 @@ html, body, input, textarea {
 	line-height: calc( var(--lh) * 1px );
 }
 
+.wrap textarea,
+.wrap input {
+	background: #0b0b16;
+	color: #e6e6f2;
+}
+
 /***/
 html, body, h1, textarea, input {
 	padding: 0;
@@ -35,8 +41,8 @@ html, body, h1, textarea, input {
 }
 
 body {
-	background: #fff;
-	background: #f8f9fb;
+	background: #050510;
+	color: #b8b8d0;
 }
 
 /***/
@@ -117,6 +123,8 @@ tt {
 	padding: 5px 0;
 	margin: 1px 5px 0;
 	position: relative;
+	background: #0d0d1a;
+	color: #e6e6f2;
 }
 
 .board .head .text,
@@ -143,7 +151,7 @@ tt {
 	font-size: calc(10rem / 11);
 	line-height: calc(22 / 10);
 	text-transform: uppercase;
-	color: #1489db;
+	color: var(--accent-muted);
 	opacity: 0.8;
 }
 
@@ -153,7 +161,7 @@ tt {
 
 .board .head.editing .edit {
 	display: block;
-	outline: 1px solid #8eaedd;
+	outline: 1px solid var(--accent-muted);
 }
 
 .board .menu {
@@ -162,12 +170,12 @@ tt {
 	right: 0;
 	height: 20px;
 	padding: 5px 6px 7px 30px;
-	background: linear-gradient(to right, #EAEDF000, #EAEDF0 10px);
+	background: linear-gradient(to right, #0d0d1a00, #0d0d1a 10px);
 	line-height: calc(20 / 11);
 }
 
 .board .menu a {
-	color: #000000A0;
+	color: #8a8aa0;
 	transition: color 200ms;
 }
 
@@ -176,11 +184,12 @@ tt {
 }
 
 .board .menu a:hover {
-	color: #000;
+	color: var(--accent-pale);
 }
 
 .board .menu a.warn:hover {
-	color: #c40;
+	color: #fc5555 !important;
+	text-shadow: 0 0 1px #fc555544;
 }
 
 .board .menu .undo-board,
@@ -193,7 +202,8 @@ tt {
 }
 
 .board > .head {
-	background: #EAEDF0;
+	background: #0d0d1a;
+	box-shadow: 0 0 2px #fff1 inset;
 	padding: 5px;
 	margin: 0 0 10px;
 	border-radius: 2px;
@@ -228,7 +238,9 @@ tt {
 	vertical-align: top;
 	width: calc( var(--lw) * 1px );
 	margin: 0 5px 10px;
-	background: linear-gradient(#EAEDF0 30px, #DDE1E5 90px);
+	background: #0d0d1a;
+	box-shadow: 0 0 2px #fff1 inset;
+	border-top: 2px solid var(--accent-muted);
 	border-radius: 2px;
 }
 
@@ -301,9 +313,10 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 /* @section Cards */
 /***/
 .board .card {
-	background: #fff;
+	background: linear-gradient(#16162a, #12121f);
 	margin-top: 5px;
-	box-shadow: 0 1px 2px #bbb, 0 0 1px #ddd;
+	box-shadow: 0 1px 3px #000a;
+	text-shadow: 0 0 4px #0008;
 	position: relative;
 }
 
@@ -356,7 +369,7 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 /***/
 .board .head .text a,
 .board .card .text a {
-	color: #1489db;
+	color: var(--accent-pale);
 	cursor: pointer;
 	transition: none;
 }
@@ -368,8 +381,9 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 }
 
 .board .card.editing {
+	background: #0b0b16;
 	box-shadow: none;
-	outline: 1px solid #8eaedd;
+	outline: 1px solid var(--accent-muted);
 }
 
 .board .card.editing .text {
@@ -388,9 +402,10 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
    draws the top and sides, a middle one the sides, the last the bottom and
    sides; middle and last ones reach up across the 5px gap to the Card above.
    A Group gets a wider gap above and below it, so two Groups next to each
-   other keep separate outlines. */
+   other keep separate outlines. The line is the family's mid shade, since
+   the deepest one barely shows on the near-black Lists. */
 .board {
-	--group-line: var(--accent-deep);
+	--group-line: var(--accent-muted);
 }
 
 /* Not the Card editor, which keeps its own margin. */
@@ -430,12 +445,6 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	display: none;
 }
 
-/* On the dark theme's near-black Lists the deepest shade barely shows, so
-   the line steps up to the family's mid shade there. */
-.theme-dark .board {
-	--group-line: var(--accent-muted);
-}
-
 /* @section Logo and config menu */
 /***/
 .logo {
@@ -446,11 +455,11 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	padding: 6px 12px;
 	z-index: 3;
 	opacity: 0.6;
-	background: #f8f9fb;
+	background: #050510;
 }
 
 .crowded .logo:hover {
-	background: #fff;
+	background: #050510;
 	box-shadow: 0 1px 2px rgba(0,0,0,0.2);
 }
 
@@ -480,11 +489,15 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 
 .logo a.site,
 .logo .bulk a {
-	color: #000;
+	color: #b8b8d0;
 }
 
 .logo .bulk a:hover {
-	color: #1489db;
+	color: var(--accent-pale);
+}
+
+.logo > a:hover {
+	color: #fff;
 }
 
 .logo .bulk a {
@@ -517,28 +530,26 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	right: 21px;
 	line-height: calc(19 / 11);
 	z-index: 3;
-	background: #f8f9fb;
+	background: #050510;
 }
 
-.crowded .config:hover,
-.crowded.adjusting .config {
-	background: #fff;
+.crowded .config:hover {
+	background: #050510;
 	box-shadow: 0 1px 2px rgba(0,0,0,0.2);
 }
 
 .config a {
 	display: block;
-	color: #000;
+	color: #b8b8d0;
 	transition: color 200ms;
 }
 
 .config a:hover {
-	color: #1489db;
+	color: var(--accent-pale);
 }
 
 .config .teaser {
 	padding: 5px;
-	color: #999;
 	position: relative;
 }
 
@@ -563,8 +574,8 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	display: none;
 	padding: 6px 2px;
 	margin: 6px -2px;
-	border-top: 1px solid #00000028;
-	border-bottom: 1px solid #00000028;
+	border-top: 1px solid #fff2;
+	border-bottom: 1px solid #fff2;
 }
 
 .config .bulk .boards a.load-board {
@@ -575,7 +586,7 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 }
 
 .config .bulk .boards a.load-board.active {
-	color: #1489db;
+	color: var(--accent-pale);
 }
 
 .config .bulk .boards a.load-board.active:before {
@@ -586,7 +597,7 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 }
 
 .config .bulk .boards a.load-board.active:hover {
-	color: #000;
+	color: #b8b8d0;
 }
 
 .config .bulk a i,
@@ -602,7 +613,7 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 .config .bulk .break {
 	padding: 6px 2px 0;
 	margin: 6px -2px 0;
-	border-top: 1px solid #00000028;
+	border-top: 1px solid #fff2;
 }
 
 /***/
@@ -737,13 +748,6 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	text-align: center;
 }
 
-.fs-set .config .bulk .ui-prefs .f-prefs tr.ui-fs td.val,
-.lh-set .config .bulk .ui-prefs .f-prefs tr.ui-lh td.val,
-.lw-set .config .bulk .ui-prefs .f-prefs tr.ui-lw td.val {
-	color: #1489db;
-	cursor: pointer;
-}
-
 .config .bulk .ui-prefs .f-prefs a {
 	display: inline-block;
 	padding: 0 2px;
@@ -766,33 +770,18 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 }
 
 /***/
-.config .bulk .ui-prefs .switch-font.active:before {
-	content: '\2022 ';
-	display: inline-block;
-	width: 13px;
-	margin-left: -13px;
-}
-
-/***/
 .config .bulk {
 	display: none;
 	opacity: 0;
 }
 
-.config:hover .teaser,
-.adjusting .config .teaser {
+.config:hover .teaser {
 	display: none;
 }
 
-.config:hover .bulk,
-.adjusting .config .bulk {
+.config:hover .bulk {
 	display: block;
 	opacity: 1;
-}
-
-/***/
-.adjusting * {
-	cursor: row-resize !important;
 }
 
 /* @section Overlays: license, about, backups */
@@ -1066,146 +1055,6 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	}
 }
 
-/* @section Dark theme */
-/*
- *	Dark mode
- */
-.theme-dark body {
-	background: #050510;
-	color: #b8b8d0;
-}
-
-.theme-dark .board .head {
-	background: #0d0d1a;
-}
-
-/***/
-.theme-dark .board .menu {
-	background: linear-gradient(to right, #0d0d1a00, #0d0d1a 10px);
-}
-
-.theme-dark .board .menu a {
-	color: #8a8aa0;
-}
-
-.theme-dark .board .menu a:hover {
-	color: var(--accent-pale);
-}
-
-.theme-dark .board .menu a.warn:hover {
-	color: #fc5555 !important;
-	text-shadow: 0 0 1px #fc555544;
-}
-
-.theme-dark .board .head {
-	color: #e6e6f2;
-}
-
-.theme-dark .board .head .edit::placeholder {
-	color: var(--accent-muted);
-}
-
-.theme-dark .board > .head {
-	box-shadow: 0 0 2px #fff1 inset;
-}
-
-/***/
-.theme-dark .board .list {
-	background: #0d0d1a;
-	box-shadow: 0 0 2px #fff1 inset;
-}
-
-.theme-dark .board .card {
-	background: linear-gradient(#16162a, #12121f);
-	box-shadow: 0 1px 3px #000a;
-	text-shadow: 0 0 4px #0008;
-}
-
-.theme-dark .board .head .text a,
-.theme-dark .board .card .text a {
-	color: var(--accent-pale);
-}
-
-
-/***/
-.theme-dark .wrap textarea,
-.theme-dark .wrap input {
-	background: #0b0b16;
-	color: #e6e6f2;
-}
-
-.theme-dark .board .head.editing .edit {
-	outline: 1px solid var(--accent-muted);
-}
-
-.theme-dark .board .card.editing {
-	background: #0b0b16;
-	outline: 1px solid var(--accent-muted);
-}
-
-/***/
-.theme-dark .logo a {
-	color: #b8b8d0;
-}
-
-.theme-dark .logo,
-.theme-dark.crowded .logo:hover {
-	background: #050510 !important;
-}
-
-.theme-dark .logo a:hover {
-	color: var(--accent-pale);
-}
-
-.theme-dark .logo > a:hover {
-	color: #fff;
-}
-
-/***/
-.theme-dark .config,
-.theme-dark.crowded .config:hover {
-	background: #050510 !important;
-}
-
-.theme-dark .config a {
-	color: #b8b8d0;
-}
-
-.theme-dark .config a:hover {
-	color: var(--accent-pale);
-}
-
-.theme-dark .config .bulk .boards {
-	border-top: 1px solid #fff2;
-	border-bottom: 1px solid #fff2;
-}
-
-.theme-dark .config .bulk .boards a.load-board.active {
-	color: var(--accent-pale);
-}
-
-.theme-dark .config .bulk .boards a.load-board.active:hover {
-	color: #b8b8d0;
-}
-
-.theme-dark .config .bulk .break {
-	border-top: 1px solid #fff2;
-}
-
-.theme-dark.fs-set .config .bulk .ui-prefs .f-prefs tr.ui-fs td.val,
-.theme-dark.lh-set .config .bulk .ui-prefs .f-prefs tr.ui-lh td.val,
-.theme-dark.lw-set .config .bulk .ui-prefs .f-prefs tr.ui-lw td.val {
-	color: var(--accent-pale);
-}
-
-.theme-dark .config a.switch-theme i {
-	display: inline;
-}
-
-.theme-dark .config a.switch-theme b {
-	display: none;
-}
-
 /* @section Submit bar, level and rank */
 /*
  *	Kanban additions: daily accent, Submit Day, History.
@@ -1215,11 +1064,7 @@ body {
 	padding-bottom: calc(96px * var(--ui)); /* clears the fixed level badge and XP bar */
 }
 
-.theme-dark .board .list {
-	border-top: 2px solid var(--accent-muted);
-}
-
-.theme-dark .board > .head .text {
+.board > .head .text {
 	color: var(--accent-pale);
 }
 
@@ -1589,13 +1434,8 @@ button {
 
 .board .card .prio-pick button:hover,
 .board .card .prio-pick button:focus-visible {
-	background: rgba(142, 174, 221, .3);
-	outline: none;
-}
-
-.theme-dark .board .card .prio-pick button:hover,
-.theme-dark .board .card .prio-pick button:focus-visible {
 	background: rgba(var(--accent-rgb), .35);
+	outline: none;
 }
 
 /* The Card editor's Schedule line under a Recurring Card's name:
@@ -1615,7 +1455,7 @@ button {
 	padding: 4px 10px 0 calc( var(--lh) * 1px + 12px );
 	margin-right: 15px;
 	font-size: calc(12px * var(--ui));
-	color: #555;
+	color: #a0a0bc;
 	cursor: default;
 }
 
@@ -1623,13 +1463,14 @@ button {
 .board .card .card-schedule select,
 .board .card .card-due input {
 	font: inherit;
-	color: inherit;
+	color: #e6e6f2;
+	color-scheme: dark;
 	height: calc(20px * var(--ui));
 	padding: 0 3px;
 	margin: 0;
-	border: 1px solid #8eaedd;
+	border: 1px solid var(--accent-muted);
 	border-radius: 3px;
-	background: #fff;
+	background: #1c1c30;
 	box-sizing: border-box;
 }
 
@@ -1637,29 +1478,9 @@ button {
 	width: calc(42px * var(--ui));
 }
 
-.theme-dark .board .card.editing.sched-on .card-schedule,
-.theme-dark .board .card.editing.due-on .card-due {
-	color: #a0a0bc;
-}
-
-.theme-dark .board .card .card-schedule input,
-.theme-dark .board .card .card-schedule select,
-.theme-dark .board .card .card-due input {
-	background: #1c1c30;
-	border-color: var(--accent-muted);
-	color: #e6e6f2;
-	color-scheme: dark;
-}
-
 .board .card .card-schedule input:focus,
 .board .card .card-schedule select:focus,
 .board .card .card-due input:focus {
-	outline: 1px solid #8eaedd;
-}
-
-.theme-dark .board .card .card-schedule input:focus,
-.theme-dark .board .card .card-schedule select:focus,
-.theme-dark .board .card .card-due input:focus {
 	outline: 1px solid var(--accent-hi);
 }
 
@@ -1694,17 +1515,13 @@ button {
 	margin: 0 auto;
 	padding: 16px;
 	border-radius: 12px;
-	outline: none;
+	background: #12121f;
+	outline: 1px solid var(--accent-muted);
 	box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
 	font-size: 16px;
 	cursor: default;
 	user-select: text;
 	-webkit-user-select: text;
-}
-
-.theme-dark .board .card.in-editor {
-	background: #12121f;
-	outline: 1px solid var(--accent-muted);
 }
 
 .board .card.in-editor .card-prio {
@@ -1718,22 +1535,14 @@ button {
 	box-sizing: border-box;
 	margin: 0;
 	padding: 12px;
-	border: 1px solid #8eaedd;
+	border: 1px solid var(--accent-muted);
 	border-radius: 8px;
 	font-size: 16px;
 	line-height: 1.4;
 }
 
-.theme-dark .board .card.in-editor .edit {
-	border-color: var(--accent-muted);
-}
-
 .board .card.in-editor .edit:focus {
-	outline: 1px solid #8eaedd;
-}
-
-.theme-dark .board .card.in-editor .edit:focus {
-	outline-color: var(--accent-hi);
+	outline: 1px solid var(--accent-hi);
 }
 
 .board .card.in-editor .prio-pick {
@@ -1752,13 +1561,8 @@ button {
 	width: auto;
 	height: 64px;
 	padding: 8px 2px;
-	border: 1px solid #d0d6de;
+	border: 1px solid #2a2a3a;
 	border-radius: 10px;
-	color: inherit;
-}
-
-.theme-dark .board .card.in-editor .prio-pick button {
-	border-color: #2a2a3a;
 	color: #b8b8d0;
 }
 
@@ -1774,11 +1578,6 @@ button {
 }
 
 .board .card.in-editor .prio-pick button[aria-checked=true] {
-	background: rgba(142, 174, 221, .3);
-	box-shadow: 0 0 0 2px #8eaedd inset;
-}
-
-.theme-dark .board .card.in-editor .prio-pick button[aria-checked=true] {
 	background: rgba(var(--accent-rgb), .35);
 	box-shadow: 0 0 0 2px var(--accent-hi) inset;
 	color: #e6e6f2;

@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html class="theme-dark">
+<html>
 <head>
   <!--
 
@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=24"></script>
+  <script src="js/accentColor.js?v=25"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=24">
+  <link rel="stylesheet" href="css/kanban.css?v=25">
 
 </head>
 <body>
@@ -100,9 +100,6 @@
 				<div class=details>
 					<div class='f-prefs break'>
 						<table>
-						<tr class='ui-fs'><td class=name>Font size:</td>  <td><a href=# class=less>&lt;</a></td><td class=val></td><td><a href=# class=more>&gt;</a></td></tr>
-						<tr class='ui-lh'><td class=name>Line height:</td><td><a href=# class=less>&lt;</a></td><td class=val></td><td><a href=# class=more>&gt;</a></td></tr>
-						<tr class='ui-lw'><td class=name>List width:</td> <td><a href=# class=less>&lt;</a></td><td class=val></td><td><a href=# class=more>&gt;</a></td></tr>
 						<tr class='ui-xp'><td class=name>XP bars:</td>    <td><a href=# class=less>&lt;</a></td><td class=val></td><td><a href=# class=more>&gt;</a></td></tr>
 						</table>
 					</div>
@@ -236,13 +233,13 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=24"></script>
+<script src="extras/jquery-3.6.0.min.js?v=25"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=24"></script>
-<script src="js/schedule.js?v=24"></script>
-<script src="js/due.js?v=24"></script>
-<script src="js/group.js?v=24"></script>
-<script src="js/playdeck.js?v=24"></script>
+<script src="js/priority.js?v=25"></script>
+<script src="js/schedule.js?v=25"></script>
+<script src="js/due.js?v=25"></script>
+<script src="js/group.js?v=25"></script>
+<script src="js/playdeck.js?v=25"></script>
 
 <script type="text/javascript">
 
@@ -271,11 +268,6 @@
 		this.verSeen      = null;           // latest codeVersion they saw the changelog for
 
 		this.maxUndo      = 50;             // board revisions to keep
-		this.fontName     = null;           // font-family
-		this.fontSize     = null;           // font-size
-		this.lineHeight   = null;           // line-height
-		this.listWidth    = null;           // list-width
-		this.theme        = null;           // default or 'dark'
 
 		this.fileLinks    = false;          // mark up `foo` as <a href=file:///foo>...</a>
 
@@ -366,41 +358,6 @@
 				return true;
 
 			this.conf.board = board_id;
-			return this.saveConfig();
-		}
-
-		setTheme(theme)
-		{
-			if (this.conf.theme == theme) return;
-			this.conf.theme = theme;
-			return this.saveConfig();
-		}
-
-		setFontName(fname)
-		{
-			if (this.conf.fontName == fname) return;
-			this.conf.fontName = fname;
-			return this.saveConfig();
-		}
-
-		setFontSize(fs)
-		{
-			if (this.conf.fontSize == fs) return;
-			this.conf.fontSize = fs;
-			return this.saveConfig();
-		}
-
-		setLineHeight(lh)
-		{
-			if (this.conf.lineHeight == lh) return;
-			this.conf.lineHeight = lh;
-			return this.saveConfig();
-		}
-
-		setListWidth(lw)
-		{
-			if (this.conf.listWidth == lw) return;
-			this.conf.listWidth = lw;
 			return this.saveConfig();
 		}
 
@@ -830,17 +787,17 @@
 			if (conf)
 			{
 				this.conf = Object.assign(new AppConfig(), conf);
+
+				// Nullboard's light theme, font and size settings are gone
+				// (#150): the board is dark and sized from the screen.
+				var gone = [ 'theme', 'fontName', 'fontSize', 'lineHeight', 'listWidth' ]
+					.filter(k => k in this.conf);
+				gone.forEach(k => delete this.conf[k]);
+				if (gone.length)
+					this.setJson('config', this.conf);
 			}
 			else
 			{
-				this.conf.theme = this.getItem('theme');
-
-				if (this.getItem('fsize') == 'z1')
-				{
-					this.conf.fontSize   = 13;
-					this.conf.lineHeight = 17;
-				}
-
 				if (! this.setJson('config', this.conf))
 				{
 					this.conf = null;
@@ -1197,60 +1154,6 @@
 			var x = new List(title);
 			this.lists.push(x);
 			return x;
-		}
-	}
-
-</script>
-
-<script type="text/javascript">
-
-	function VarAdjust()
-	{
-		// state
-		this.onChange = null;
-		this.onFinish = null;
-		this.startY = 0;
-		this.used = false;
-
-		// api
-		this.start = function(ev, onChange, onFinish)
-		{
-			if (! onChange)
-				return;
-
-			this.onChange = onChange;
-			this.onFinish = onFinish;
-			this.startY = ev.clientY;
-			this.used = false;
-
-			var self = this;
-			setTimeout(function(){
-				if (! self.onChange)
-					return;
-				$('body').addClass('adjusting');
-				self.used = true;
-			}, 250);
-		}
-
-		this.onMouseMove = function(ev)
-		{
-			if (! this.onChange)
-				return;
-
-			$('body').addClass('adjusting');
-			self.used = true;
-			this.onChange(ev.clientY - this.startY);
-		}
-
-		this.end = function()
-		{
-			if (! this.onChange)
-				return;
-
-			$('body').removeClass('adjusting');
-			this.onChange = null;
-
-			if (this.onFinish) this.onFinish();
 		}
 	}
 
@@ -3152,48 +3055,29 @@
 		adjustLayout();
 	}
 
-	// @section Font and UI scale prefs
-	/*
-	 *	font size prefs (the font itself is fixed: gym-tracker's system stack)
-	 */
+	// @section UI scale
 	/*
 	 *	Big screens: everything scales up from a 1080p baseline (1 on a
 	 *	1080-tall screen, 1.33 on a 3440x1440 ultrawide, at most 2). It goes
 	 *	by the screen, not the window, so a half-screen window reads the same
-	 *	as a full-screen one. It drives Nullboard's font size (unless one is
-	 *	set in UI preferences), which sizes the board, lists and menus, and
-	 *	--ui, which zooms the fixed-size parts (level badge, XP bar, History,
-	 *	timers, card menu).
+	 *	as a full-screen one. It drives the font size, which sizes the board,
+	 *	lists and menus, and --ui, which zooms the fixed-size parts (level
+	 *	badge, XP bar, History, timers, card menu). The font itself is fixed:
+	 *	gym-tracker's system stack.
 	 */
 	function applyUiScale()
 	{
 		var ui = Math.max(1, Math.min(2, screen.height / 1080));
-		var $html = $('html');
 
-		$html.css({ '--ui': ui.toFixed(3), '--fs-head': (13 * ui).toFixed(2) });
-		if (! $html.hasClass('fs-set'))
-			$html.css('--fs', (11 * ui).toFixed(2));
+		$('html').css({ '--ui': ui.toFixed(3), '--fs': (11 * ui).toFixed(2), '--fs-head': (13 * ui).toFixed(2) });
 
-		updateVarsAndLayout();
+		adjustLayout();
 	}
 
-	function initFonts()
+	function initUiScale()
 	{
-		var conf = NB.storage.getConfig();
-
 		applyUiScale();
 		$(window).on('resize', applyUiScale);
-
-		if (conf.fontSize)
-			setFontSize(conf.fontSize);
-
-		if (conf.lineHeight)
-			setLineHeight(conf.lineHeight);
-
-		if (conf.listWidth)
-			setListWidth(conf.listWidth);
-
-		updateVarsAndLayout();
 	}
 
 	//
@@ -3205,116 +3089,9 @@
 		return parseFloat( v );
 	}
 
-	function getFontSize()
-	{
-		return getVar('--fs');
-	}
-
-	function getLineHeight()
-	{
-		return getVar('--lh');;
-	}
-
 	function getListWidth()
 	{
 		return parseInt( getVar('--lw') );
-	}
-
-	//
-	function updateFontSize()
-	{
-		var val = getFontSize();
-		$('.config .f-prefs .ui-fs .val').html( val.toFixed(1) );
-		return val;
-	}
-
-	function updateLineHeight()
-	{
-		var val = getLineHeight();
-		$('.config .f-prefs .ui-lh .val').html( val.toFixed(1) );
-		return val;
-	}
-
-	function updateListWidth()
-	{
-		var val = getListWidth();
-		$('.config .f-prefs .ui-lw .val').html( val.toFixed(0) );
-		return val;
-	}
-
-	function updateVarsAndLayout()
-	{
-		updateFontSize();
-		updateLineHeight();
-		updateListWidth();
-		adjustLayout();
-	}
-
-	//
-	function setFontSize(fs)
-	{
-		fs = fs.clamp(9, 24);
-
-		$('html').css('--fs', fs + '').addClass('fs-set');
-		updateVarsAndLayout();
-
-		if (getLineHeight() < fs)
-			setLineHeight(fs);
-
-		return getFontSize();
-	}
-
-	function setLineHeight(lh)
-	{
-		var fs = getFontSize();
-
-		lh = parseInt(10*lh) / 10.; // trim to a single decimal digit
-		lh  = lh.clamp(fs, 3*fs);
-
-		$('html').css('--lh', lh + '').addClass('lh-set');
-		updateVarsAndLayout();
-
-		return getLineHeight();
-	}
-
-	function setListWidth(lw)
-	{
-		lw = lw.clamp(200, 400);
-
-		$('html').css('--lw', lw + '').addClass('lw-set');
-		updateVarsAndLayout();
-		return getListWidth();
-	}
-
-	//
-	function resetFontSize()
-	{
-		$('html').css('--fs', '').removeClass('fs-set');
-		applyUiScale();
-		return updateFontSize();
-	}
-
-	function resetLineHeight()
-	{
-		$('html').css('--lh', '').removeClass('lh-set');
-		updateVarsAndLayout();
-		return updateLineHeight();
-	}
-
-	function resetListWidth()
-	{
-		$('html').css('--lw', '').removeClass('lw-set');
-		updateVarsAndLayout();
-		return updateListWidth();
-	}
-
-	//
-	function saveUiPrefs()
-	{
-		var $html = $('html');
-		NB.storage.setFontSize   ( $html.hasClass('fs-set') ? getFontSize()   : null );
-		NB.storage.setLineHeight ( $html.hasClass('lh-set') ? getLineHeight() : null );
-		NB.storage.setListWidth  ( $html.hasClass('lw-set') ? getListWidth()  : null );
 	}
 
 	/*
@@ -3504,31 +3281,6 @@
 
 	// @section Handlers: config menu and prefs
 	//
-	$('.config').on('mousedown', '.ui-fs .val', function(ev){
-		var org = getFontSize();
-		NB.varAdjust.start(ev, function(delta){ setFontSize( org + delta/50. ); }, saveUiPrefs);
-	});
-
-	$('.config').on('mousedown', '.ui-lh .val', function(ev){
-		var org = getLineHeight();
-		NB.varAdjust.start(ev, function(delta){ setLineHeight( org + delta/50. ); }, saveUiPrefs);
-	});
-
-	$('.config').on('mousedown', '.ui-lw .val', function(ev){
-		var org = getListWidth();
-		NB.varAdjust.start(ev, function(delta){ setListWidth( org + delta/5. ); }, saveUiPrefs);
-	});
-
-	//
-	$(document).on('mouseup', function(ev){
-		NB.varAdjust.end();
-	});
-
-	$(document).on('mousemove', function(ev){
-		NB.varAdjust.onMouseMove(ev);
-	});
-
-	//
 	$('.config .imp-board').on('click', function(ev){
 		$('.config .imp-board-select').click();
 		return false;
@@ -3556,68 +3308,6 @@
 	//
 	$('.config .section .title').on('click', function(){
 		$(this).closest('.section').toggleClass('open');
-		return false;
-	});
-
-	//
-	$('.config .f-prefs .ui-fs .less').on('click', function(){
-		setFontSize( parseInt(10*getFontSize()) / 10. - 0.5 );
-		saveUiPrefs();
-		return false;
-	});
-
-	$('.config .f-prefs .ui-fs .val').on('click', function(){
-		if (NB.varAdjust.used) return false;
-		var fs = resetFontSize();
-		if (getLineHeight() < fs) setLineHeight(fs);
-		saveUiPrefs();
-		return false;
-	});
-
-	$('.config .f-prefs .ui-fs .more').on('click', function(){
-		setFontSize( parseInt(10*getFontSize()) / 10. + 0.5 );
-		saveUiPrefs();
-		return false;
-	});
-
-	//
-	$('.config .f-prefs .ui-lh .less').on('click', function(){
-		setLineHeight( parseInt(10*getLineHeight()) / 10. - 0.1 );
-		saveUiPrefs();
-		return false;
-	});
-
-	$('.config .f-prefs .ui-lh .val').on('click', function(){
-		if (NB.varAdjust.used) return false;
-		var lh = resetLineHeight();
-		if (lh < getFontSize()) setFontSize(lh);
-		saveUiPrefs();
-		return false;
-	});
-
-	$('.config .f-prefs .ui-lh .more').on('click', function(){
-		setLineHeight( parseInt(10*getLineHeight()) / 10. + 0.1 );
-		saveUiPrefs();
-		return false;
-	});
-
-	//
-	$('.config .f-prefs .ui-lw .less').on('click', function(){
-		setListWidth( getListWidth() - 5 );
-		saveUiPrefs();
-		return false;
-	});
-
-	$('.config .f-prefs .ui-lw .val').on('click', function(){
-		if (NB.varAdjust.used) return false;
-		resetListWidth();
-		saveUiPrefs();
-		return false;
-	});
-
-	$('.config .f-prefs .ui-lw .more').on('click', function(){
-		setListWidth( getListWidth() + 5 );
-		saveUiPrefs();
 		return false;
 	});
 
@@ -3706,8 +3396,6 @@
 	var conf = NB.storage.getConfig();
 
 	console.log( `Active:    [${conf.board}]` );
-	console.log( `Theme:     [${conf.theme}]` );
-	console.log( `Font:      [${conf.fontName}], size [${conf.fontSize || '-'}], line-height [${conf.lineHeight || '-'}]` );
 	console.log( `FileLinks: [${conf.fileLinks}]` );
 	console.log( 'Backups:   ', conf.backups);
 
@@ -3722,9 +3410,7 @@
 	/*
 	 *	the ui
 	 */
-	initFonts();
-
-	NB.varAdjust = new VarAdjust()
+	initUiScale();
 
 	//
 	var board_id = conf.board || boards.keys().next().value;
@@ -3984,11 +3670,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=24"></script>
-<script src="js/celebrate.js?v=24"></script>
-<script src="js/ranks.js?v=24"></script>
-<script src="js/levelup.js?v=24"></script>
-<script src="js/xp.js?v=24"></script>
-<script src="js/sync.js?v=24"></script>
+<script src="js/cardmenu.js?v=25"></script>
+<script src="js/celebrate.js?v=25"></script>
+<script src="js/ranks.js?v=25"></script>
+<script src="js/levelup.js?v=25"></script>
+<script src="js/xp.js?v=25"></script>
+<script src="js/sync.js?v=25"></script>
 
 </html>
