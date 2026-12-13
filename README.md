@@ -55,7 +55,7 @@ It's Nullboard with a few changes:
   if it has text). Enter, Tab, Esc, a click outside or Back saves and closes it;
   there's no cancel, as Undo takes an edit back. Cards don't edit in place;
   list titles still do. The board's head shows today's date (e.g. "Sunday,
-  December 13th") instead of an editable board name.
+  December 13th"), which doesn't edit.
 - **Priority**: every card is Recurring, Critical, Medium or Low (Low
   unless set), shown as a Jira-style icon at its left, in History too
   (original SVGs in `js/priority.js`, not Atlassian's). Closing the Card

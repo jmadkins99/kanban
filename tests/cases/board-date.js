@@ -1,6 +1,6 @@
-// The board's head shows today's date, like "Sunday, December 13th", instead
-// of an editable board name. A click on it doesn't edit it, and it turns over
-// to the next day at midnight without a reload.
+// The board's head shows today's date, like "Sunday, December 13th". A click
+// on it doesn't edit it, and it turns over to the next day at midnight
+// without a reload.
 const assert = require('assert');
 const { openApp, sleep, fakeClock, setClock } = require('../lib');
 
@@ -12,7 +12,7 @@ const HEAD = '.wrap .board > .head';
     try {
         const shown = () => page.$eval(HEAD + ' .text', (e) => e.textContent);
         const showsSoon = async (want, what) => {
-            for (let i = 0; i < 20 && (await shown()) != want; i++) await sleep(100);
+            await page.waitForFunction((h, want) => $(h + ' .text').text() == want, { timeout: 3000 }, HEAD, want).catch(() => {});
             assert.strictEqual(await shown(), want, what);
         };
 
@@ -23,8 +23,10 @@ const HEAD = '.wrap .board > .head';
         assert.deepStrictEqual(await page.evaluate((h) => [$(h).hasClass('editing'), $(h).find('.edit').length], HEAD),
             [false, 0], "a click on the date doesn't edit it");
 
+        await page.evaluate(() => { window.notReloaded = true; });
         await setClock(page, '2026-12-14 00:00:01', { freeze: true });
         await showsSoon('Monday, December 14th', 'it turns over at midnight');
+        assert.strictEqual(await page.evaluate(() => window.notReloaded), true, 'without a reload');
 
         // Each ordinal suffix, the teens included.
         for (const [at, want] of [

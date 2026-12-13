@@ -1513,7 +1513,7 @@
 
 	function tickTimers()
 	{
-		showToday($('.wrap .board')); // turns over at midnight
+		showToday(); // turns over at midnight
 		var moment = dueMoment();
 		$('.wrap .board .list').each(function(){
 			var wip = $(this).hasClass('wip-list');
@@ -2317,17 +2317,17 @@
 	// It isn't editable; tickTimers keeps it current past midnight.
 	function dateLabel(d)
 	{
-		var n = d.getDate();
-		var suffix = (n >= 11 && n <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th';
+		var day = d.getDate();
+		var suffix = (day >= 11 && day <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[day % 10] || 'th';
 		return d.toLocaleDateString('en-US', { weekday: 'long' }) + ', ' +
-		       d.toLocaleDateString('en-US', { month: 'long' }) + ' ' + n + suffix;
+		       d.toLocaleDateString('en-US', { month: 'long' }) + ' ' + day + suffix;
 	}
 
-	function showToday($scope)
+	function showToday()
 	{
-		var $t = $scope.find('.head .today');
+		var $date = $('.wrap .board > .head .today');
 		var label = dateLabel(new Date());
-		if ($t.text() != label) $t.text(label);
+		if ($date.text() != label) $date.text(label);
 	}
 
 	// @section Generic utils
