@@ -6,7 +6,7 @@
 set -u -o pipefail
 cd "$(dirname "$0")" || exit 1
 
-list() { SYNC_LIST=1 "$@" node sync/sync.js | sed 's/^[0-9]*: //'; }
+list() { env -u SYNC_ONLY -u SYNC_SHARD SYNC_LIST=1 "$@" node sync/sync.js | sed 's/^[0-9]*: //'; }
 
 all=$(list env) || { echo "FAIL  sync shards: could not list the scenarios"; exit 1; }
 union=''

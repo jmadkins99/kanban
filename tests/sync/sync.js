@@ -25,8 +25,8 @@
 // `SYNC_ONLY=<text> bash sync.sh` runs the setup and only the scenarios
 // whose name contains <text>; `SYNC_SHARD=i/3` only shard i's scenarios (both
 // together: those in shard i whose name contains <text>). `SYNC_LIST=1` just
-// prints "shard: name" lines for the selection, with no emulator (lint.sh
-// uses it to check the shards together run each scenario once).
+// prints "shard: name" lines for the selection, with no emulator (check-sync-shards.sh
+// calls it, through lint.sh, to check the shards together run each scenario once).
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
