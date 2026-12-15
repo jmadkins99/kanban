@@ -1,9 +1,10 @@
-// Ticking and unticking a Step play variant A's motion on the Step card: a
-// line draws through the Step as it dims and a check pops in below it, then
-// the Step slides out and the next rises in; an untick reverses that. The last
-// Step's line and check play before the Card goes to Done. The line and the
-// check are drawn in the day's accent. Swipes made while the motion plays are
-// each counted exactly once. (The look itself is checked by screenshots.)
+// @serial: samples the animation's intermediate frames in real time
+// Ticking and unticking a Step play a motion on the Step card: a line draws
+// through the Step as it dims and a check pops in below it, then the Step
+// slides out and the next rises in; an untick reverses that. The last Step's
+// line and check play before the Card goes to Done. The line and the check are
+// drawn in the day's accent. Swipes made while the motion plays are each
+// counted exactly once. (The look itself is checked by screenshots.)
 const assert = require('assert');
 const { openApp, sleep, fakeClock, seedBoard } = require('../lib');
 

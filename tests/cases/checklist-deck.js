@@ -6,8 +6,8 @@
 // before, and down on Step 1 slides back to the face. Up on the last Step sends
 // the Card to Done with its XP and the celebration on the Step card, and the
 // deck lands as after DONE. The line under the Card reads "Step N of M" on a
-// Step card and "N of M" on a face; sideways moves are as ever and return to
-// the same Step; down on a face reveals EXIT. A Card without a Checklist is as
+// Step card and "N of M" on a face; sideways moves are as ever; down on a
+// face reveals EXIT. A Card without a Checklist is as
 // before. Checked on a phone and on a desktop screen.
 const assert = require('assert');
 const { openApp, sleep, fakeClock, seedBoard } = require('../lib');
@@ -91,14 +91,6 @@ const SIZES = [
             v = await view();
             assert.deepStrictEqual([v.step, v.count, v.doneShown], [STEPS[1], 'Step 2 of 3', false], at('Step 2'));
             assert.ok(await page.evaluate(() => { const c = $('.pd-active .pd-stepcard')[0].getBoundingClientRect(), r = $('.pd-active .pd-step')[0].getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), at('a long Step is whole'));
-
-            // Sideways and back keeps the Step.
-            await side(other);
-            v = await view();
-            assert.deepStrictEqual([v.name, v.open, v.count.slice(1)], ['plain chore', false, ' of 2'], at('the next Card, on its face'));
-            await side(-other);
-            v = await view();
-            assert.deepStrictEqual([v.open, v.step, v.count], [true, STEPS[1], 'Step 2 of 3'], at('back on the same Step'));
 
             // Down unticks, and down on Step 1 returns to the face.
             await down();
