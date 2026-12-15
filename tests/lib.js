@@ -4,91 +4,20 @@
 // by hand), so localStorage never leaks between cases.
 
 const fs = require('fs');
-const http = require('http');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
+const { start: serve } = require('web-test-kit/lib/server');
+const { createBrowser } = require('web-test-kit/lib/browser');
 
 const ROOT = path.join(__dirname, '..');
-
-// puppeteer-core never downloads a browser, so one of these must exist.
-// CI's ubuntu-latest ships /usr/bin/google-chrome. CHROME_PATH overrides.
-const CHROME_CANDIDATES = [
-    process.env.CHROME_PATH,
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    process.env.ProgramFiles && process.env.ProgramFiles + '\\Google\\Chrome\\Application\\chrome.exe',
-    process.env['ProgramFiles(x86)'] && process.env['ProgramFiles(x86)'] + '\\Google\\Chrome\\Application\\chrome.exe',
-    process.env.LOCALAPPDATA && process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe',
-].filter(Boolean);
-
-function findChrome() {
-    const found = CHROME_CANDIDATES.find((p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } });
-    if (!found) throw new Error('No Chrome found. Set CHROME_PATH. Tried:\n  ' + CHROME_CANDIDATES.join('\n  '));
-    return found;
-}
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css' };
-
-function serve(root) {
-    root = path.resolve(root);
-    const server = http.createServer((req, res) => {
-        const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-        const file = path.join(root, rel === '/' ? 'index.html' : rel);
-        if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
-        fs.readFile(file, (err, data) => {
-            if (err) { res.writeHead(404); return res.end(); }
-            res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-            res.end(data);
-        });
-    });
-    return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
 
 // Nullboard's old demo board (3 lists, 30 cards), which most cases are
 // written against. A first visit now starts with 4 empty lists instead.
 const DEMO = require('./fixtures/demo-board.json');
 
-// One Chrome, started the way every test Chrome is started. Used by launch()
-// for a case run by hand, and by slot-chrome.js for the runner's slot Chromes.
-// Deliberately no fixed userDataDir (only run.sh passes one, unique to its
-// Chrome): a fixed one would make parallel cases share storage.
-function launchChrome(userDataDir) {
-    return puppeteer.launch({
-        ...(userDataDir ? { userDataDir } : {}),
-        executablePath: findChrome(),
-        headless: 'new',
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-    });
-}
-
-// What a case gets from launch(): something with newPage() and close().
-//
-// Under run.sh, TEST_CHROME_WS names the slot's long-lived Chrome. A Chrome
-// exit costs seconds on Windows, a fresh browser context milliseconds, so the
-// runner keeps one Chrome per job slot for the whole run and each case
-// connects to it and works in a browser context of its own (own storage).
-// close() then closes only that context and disconnects; the Chrome lives on.
-// Run by hand (no TEST_CHROME_WS), launch() starts a Chrome of its own and
-// close() ends it.
-async function launch() {
-    const ws = process.env.TEST_CHROME_WS;
-    if (!ws) return launchChrome();
-    const shared = await puppeteer.connect({ browserWSEndpoint: ws });
-    let context;
-    try {
-        context = await shared.createBrowserContext();
-    } catch (err) {
-        await shared.disconnect();
-        throw err;
-    }
-    const closeContext = context.close.bind(context);
-    context.close = async () => {
-        try { await closeContext(); } finally { await shared.disconnect(); }
-    };
-    return context;
-}
+// The kit's Chrome launch (also what the runner's slot Chromes use) and its
+// launch(): under run.sh a browser context on the slot's Chrome (TEST_CHROME_WS),
+// run by hand a Chrome of its own. close() ends the context or the Chrome.
+const { launch } = createBrowser();
 
 // Waits for the board after a page load. Under heavy load (sync's emulators
 // and three case Chromes at once) a load was seen to finish without the board
@@ -148,7 +77,7 @@ async function serveSdkLocally(page) {
 // first-visit board, unless `demo: false`. `root` serves the app from
 // another folder, such as a worktree of an older commit (sync/skew.js).
 async function openApp(seed, { demo = true, root = ROOT } = {}) {
-    const server = await serve(root);
+    const server = await serve({ root });
     const errors = [];
     let browser;
     try {
@@ -158,7 +87,7 @@ async function openApp(seed, { demo = true, root = ROOT } = {}) {
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('dialog', (d) => d.accept());
         for (const s of [].concat(seed || [])) await page.evaluateOnNewDocument(s);
-        const url = `http://127.0.0.1:${server.address().port}/index.html`;
+        const url = `${server.url}/index.html`;
         await page.goto(url, { waitUntil: 'load' });
         await boardShown(page);
         if (demo) {
@@ -178,7 +107,7 @@ async function openApp(seed, { demo = true, root = ROOT } = {}) {
             },
             async close() {
                 await browser.close();
-                server.close();
+                await server.stop();
             },
         };
     } catch (e) {
@@ -186,7 +115,7 @@ async function openApp(seed, { demo = true, root = ROOT } = {}) {
         // errors (a script that threw before the board showed) say why.
         if (errors.length) e.message += '\npage errors:\n  ' + errors.join('\n  ');
         if (browser) await browser.close().catch(() => {});
-        server.close();
+        await server.stop();
         throw e;
     }
 }
@@ -376,4 +305,4 @@ const iosTapper = async (page) => {
     };
 };
 
-module.exports = { pinnedSdkFallbacks, WAIT_MS, launch, launchChrome, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
+module.exports = { pinnedSdkFallbacks, WAIT_MS, launch, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
