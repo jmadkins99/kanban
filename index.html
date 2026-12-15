@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=26"></script>
+  <script src="js/accentColor.js?v=27"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=26">
+  <link rel="stylesheet" href="css/kanban.css?v=27">
 
 </head>
 <body>
@@ -182,6 +182,8 @@
 			<div class=card-schedule>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many">
 				<select class=sched-unit aria-label="Days, weeks or months"><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
 				starting <input type=date class=sched-start aria-label="Starting"></div>
+			<div class=card-checklist><label><input type=checkbox class=checklist-on> Add checklist</label>
+				<textarea class=checklist-text rows=1 spellcheck=false aria-label="Checklist, one Step per line"></textarea></div>
 			<div class=card-due>Due <input type=date class=due-date aria-label="Due date"></div>
 			<span class=wip-timer></span>
 			<button type=button class=card-del aria-label="Delete Card">&times;</button>
@@ -232,13 +234,14 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=26"></script>
+<script src="extras/jquery-3.6.0.min.js?v=27"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=26"></script>
-<script src="js/schedule.js?v=26"></script>
-<script src="js/due.js?v=26"></script>
-<script src="js/group.js?v=26"></script>
-<script src="js/playdeck.js?v=26"></script>
+<script src="js/priority.js?v=27"></script>
+<script src="js/schedule.js?v=27"></script>
+<script src="js/due.js?v=27"></script>
+<script src="js/checklist.js?v=27"></script>
+<script src="js/group.js?v=27"></script>
+<script src="js/playdeck.js?v=27"></script>
 
 <script type="text/javascript">
 
@@ -1440,6 +1443,15 @@
 		if (d.to) { (d.to == 'todo' ? todoList() : backlogList()).find('.cards').append($card); cardArrived($card); }
 	}
 
+	// Applies a Checklist module decision to a Card: its Steps and their id
+	// (null deletes both). Call before saving.
+	function applyChecklist($card, c)
+	{
+		var m = cardMeta($card);
+		if (c.steps) { m.checklist = c.steps; m.checklistId = c.id; }
+		else { delete m.checklist; delete m.checklistId; }
+	}
+
 	// Puts a Card at the end of another List as a fresh Arrival. What the move
 	// does to its Due date and Critical timer is the Due date module's
 	// (Due.moved). Call before saving.
@@ -1486,6 +1498,10 @@
 	{
 		if (fromDone || ! $card.closest('.list').hasClass('done-list'))
 			return;
+
+		var checklistId = cardMeta($card).checklistId;
+		if (checklistId)
+			pdProgress({ type: 'done', id: checklistId });
 
 		var xp = XP.award(cardMeta($card));
 		if (window.Celebrate) Celebrate.done(($shown || $card)[0], xp);
@@ -2405,6 +2421,7 @@
 
 		if ($card.hasClass('card'))
 		{
+			showChecklistLine($card, Priority.of(cardMeta($card)));
 			showScheduleLine($card, Priority.of(cardMeta($card)));
 			showDueLine($card, Priority.of(cardMeta($card)));
 			openCardEditor($card);
@@ -2446,6 +2463,7 @@
 			history.pushState({ cardEditor: true }, '');
 			editorHistory = true;
 		}
+		sizeChecklistBox($card);
 	}
 
 	function closeCardEditor($card)
@@ -2527,6 +2545,37 @@
 		$card.toggleClass('sched-on', on);
 	}
 
+	// The Card editor's "Add checklist", shown with the Schedule line while
+	// Recurring is picked: ticked, with its box of one Step per line, if the
+	// Card has a Checklist. Call just before showScheduleLine, which sets sched-on.
+	function showChecklistLine($card, p)
+	{
+		var on = Priority.isRecurring({ priority: p });
+		var $line = $card.find('.card-checklist');
+		if (! on && $line[0].contains(document.activeElement))
+			$card.children('.edit').focus(); // before hiding it, so the focus isn't lost
+		if (on && ! $card.hasClass('sched-on'))
+		{
+			var steps = cardMeta($card).checklist || [];
+			$line.find('.checklist-on').prop('checked', steps.length > 0);
+			$line.find('.checklist-text').val(steps.join('\n'));
+			$card.toggleClass('check-on', steps.length > 0);
+		}
+	}
+
+	// The Checklist box fills with its Steps while hidden, so it is sized to them
+	// once it shows (a hidden box measures nothing).
+	function sizeChecklistBox($card)
+	{
+		$card.find('.checklist-text:visible').trigger('input');
+	}
+
+	// A fresh id for a Checklist that was just made or changed.
+	function newChecklistId()
+	{
+		return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+	}
+
 	// The Card editor's Due line, "Due [date]", shown while the picked Priority
 	// is Critical. Empty, or the Card's Due date if it's Critical already; the
 	// earliest day it takes is tomorrow.
@@ -2559,10 +2608,11 @@
 
 		var sched_on = $item.hasClass('sched-on');
 		var due_on = $item.hasClass('due-on');
+		var check_on = $item.hasClass('check-on');
 		var in_editor = inCardEditor($item);
 		if (in_editor)
 			closeCardEditor($item);
-		$item.removeClass('editing sched-on due-on');
+		$item.removeClass('editing sched-on due-on check-on');
 
 		//
 		var $text = $item.find('.text');
@@ -2595,13 +2645,21 @@
 			on:       picked_on || Schedule.today()
 		});
 
+		// and a Recurring Card's Checklist, as the Checklist module decides
+		var check = $item.hasClass('card') && Checklist.edited(cardMeta($item), {
+			priority: prio_now || Priority.of(cardMeta($item)),
+			on:       check_on,
+			text:     $item.find('.checklist-text').val(),
+			newId:    newChecklistId()
+		});
+
 		if (via_xclick && brand_new && !text_now.length)
 		{
 			$item.closest('.card, .list, .board').remove();
 			return;
 		}
 
-		if (text_now != text_was || brand_new || prio_changed || due && due.changed)
+		if (text_now != text_was || brand_new || prio_changed || due && due.changed || check && check.changed)
 		{
 			setText( $text, text_now );
 
@@ -2610,6 +2668,14 @@
 
 			if (due)
 				applyDue($item, due);
+
+			if (check && check.changed)
+			{
+				var old = cardMeta($item).checklistId;
+				if (old)
+					pdProgress({ type: 'edited', id: old });
+				applyChecklist($item, check);
+			}
 
 			updatePageTitle();
 			saveBoard();
@@ -2633,14 +2699,37 @@
 	var PD_GAP = 14;            // px between neighbouring Cards on the rail, as --deck-gap in gym-tracker
 	var pdRailFrame = 0;
 	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted } while open
-	var playDeckHistory = false; // an entry it pushed
+	var playDeckHistory = false; // it owns the current history entry: one it pushed, or the one a resumed open took over
 	var playDeckPops = 0;        // popstates of entries it took back itself
 
-	function openPlayDeck($list)
+	// Checklist progress is kept on this device, in localStorage under the board's
+	// id, as the Checklist module (Checklist.progress) decides. Nothing syncs.
+	function pdKey()
+	{
+		return 'checklist.' + NB.board.id;
+	}
+
+	function pdProgress(action)
+	{
+		var r = Checklist.progress(NB.storage.getJson(pdKey()), action);
+		NB.storage.setJson(pdKey(), r.state);
+		return r;
+	}
+
+	function pdRecord(id)
+	{
+		var st = NB.storage.getJson(pdKey());
+		return st && st.recs[id];
+	}
+
+	// With `resumed`, the deck is reopening from saved Checklist progress. If the
+	// current history entry is still the deck's (a reload with the deck open), it
+	// takes that entry over; otherwise (a fresh tab) it pushes one as usual.
+	function openPlayDeck($list, index, resumed)
 	{
 		if (playDeck || ! $list.find('.card').length)
 			return;
-		playDeck = { list: $list[0], cards: $list.find('.card').toArray(), index: 0, celebrating: false, landTimer: 0, inerted: [] };
+		playDeck = { list: $list[0], cards: $list.find('.card').toArray(), index: index || 0, celebrating: false, landTimer: 0, inerted: [] };
 		var $layer = $('<div class=play-deck-layer role=dialog aria-modal=true aria-label="Play deck" tabindex=-1>' +
 			'<div class=pd-stage><div class=pd-rail></div></div>' +
 			'<button type=button class=pd-exit>EXIT</button>' +
@@ -2656,7 +2745,9 @@
 		$layer.focus();
 		showPlayDeckCard();
 
-		if (window.history && history.pushState)
+		if (resumed && history.state && history.state.playDeck)
+			playDeckHistory = true;
+		else if (window.history && history.pushState)
 		{
 			history.pushState({ playDeck: true }, '');
 			playDeckHistory = true;
@@ -2711,7 +2802,10 @@
 			$(this).find('.pd-prio').attr(badge.attrs).html(badge.icon);
 			$(this).find('.pd-name').text(getText($card.find('.text')));
 		});
-		$('.pd-count').text((playDeck.index + 1) + ' of ' + n);
+		pdFillSteps();
+		var shown = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		pdProgress({ type: 'shown', id: shown ? shown.checklistId : null });
+		pdShowCount();
 		tickPlayDeck(Date.now());
 
 		cancelAnimationFrame(pdRailFrame);
@@ -2728,6 +2822,185 @@
 		});
 	}
 
+	// @section Play deck: Step card rendering and animation
+	// A Card's Checklist meta, or null for a Card without one.
+	function pdChecklistOf($card)
+	{
+		var m = cardMeta($card);
+		return m.checklist && m.checklist.length ? m : null;
+	}
+
+	// A Card with a Checklist gets its Step card in its slot, up over the face or waiting below it.
+	function pdFillSteps()
+	{
+		$('.pd-slot').each(function(){
+			var m = pdChecklistOf($(playDeck.cards[$(this).attr('data-i')]));
+			if (! m)
+				return;
+			$(this).append($('<div class=pd-stepcard>').append($('<div class=pd-steplabel>'),
+				$('<div class=pd-step>').append($('<span class=pd-steptext>'), $('<i class=pd-strike>')),
+				$('<div class=pd-tick><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.75 stroke-linecap=round stroke-linejoin=round aria-hidden=true>' +
+					'<circle cx=12 cy=12 r=9.6 /><path d="M7.6 12.4l3 3 5.8-6.4" /></svg></div>')));
+			$(this).find('.pd-steplabel').text(getText($(playDeck.cards[$(this).attr('data-i')]).find('.text')));
+			pdShowStep($(this), m);
+		});
+	}
+
+	function pdShowStep($slot, m)
+	{
+		var rec = pdRecord(m.checklistId);
+		$slot.toggleClass('pd-step-open', !! (rec && rec.open));
+		$slot.find('.pd-steptext').text(m.checklist[rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0]);
+	}
+
+	// "Step N of M" on a Step card, "N of M" on a face.
+	function pdShowCount()
+	{
+		var $slot = $('.pd-slot.pd-active'), m = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		$('.pd-count').text($slot.hasClass('pd-step-open') && m
+			? 'Step ' + (pdRecord(m.checklistId).ticked + 1) + ' of ' + m.checklist.length
+			: pdFaceCount());
+	}
+
+	function pdFaceCount()
+	{
+		return (playDeck.index + 1) + ' of ' + (playDeck.cards.length + (playDeck.celebrating ? 1 : 0));
+	}
+
+	// Writes the count a swipe led to, unless its slot has left the screen since
+	// (a sideways move or the deck closing), whose count showPlayDeckCard or the
+	// next deck has already set.
+	function pdSetCount($slot, text)
+	{
+		if (playDeck && $slot.hasClass('pd-active') && $.contains(document.documentElement, $slot[0]))
+			$('.pd-count').text(text);
+	}
+
+	// Up or down on a Checklist Card, as Checklist.swipe says; false for a Card without one.
+	// The progress changes at once; the motion follows in order on the slot's queue,
+	// so quick swipes are each played and counted once. The "Step N of M" line
+	// changes when the new Step shows, which pdTick and pdUntick tell it.
+	function pdStepSwipe(dir)
+	{
+		var m = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		if (! m)
+			return false;
+		if (playDeck.finishing)
+			return true;
+		var was = pdRecord(m.checklistId) || { ticked: 0, open: false };
+		var r = pdProgress({ type: 'swipe', id: m.checklistId, dir: dir, count: m.checklist.length });
+		if (r.view == 'exit')
+			return revealPlayDeckExit(), true;
+		var $slot = $('.pd-slot.pd-active');
+		if (r.view == 'finish')
+		{
+			var d = playDeck;
+			d.finishing = true;
+			pdStepQueue($slot, function(){
+				return pdTick($slot, m, was.ticked, true).then(function(){
+					if (playDeck != d)
+						return;
+					d.finishing = false;
+					donePlayDeckCard();
+				});
+			});
+			return true;
+		}
+		$slot.toggleClass('pd-step-open', r.view == 'step');
+		var count = r.view == 'step' ? 'Step ' + r.step + ' of ' + m.checklist.length : null;
+		var counted = function(){ pdSetCount($slot, count); };
+		pdStepQueue($slot, ! was.open ? function(){ pdSetCount($slot, count); return pdWait(420); }
+			: r.view == 'face' ? function(){ pdSetCount($slot, pdFaceCount()); return pdWait(380); }
+			: r.step - 1 > was.ticked ? function(){ return pdTick($slot, m, was.ticked, false, counted); }
+			: function(){ return pdUntick($slot, m, was.ticked, counted); });
+		return true;
+	}
+
+	// Runs jobs (each returning a promise) one after another on a slot; the slot
+	// wears pd-stepping while any is waiting or playing.
+	function pdStepQueue($slot, job)
+	{
+		var q = $slot.data('pdQueue') || { n: 0, done: Promise.resolve() };
+		$slot.data('pdQueue', q).addClass('pd-stepping');
+		q.n++;
+		q.done = q.done.then(job).finally(function(){
+			if (! --q.n)
+				$slot.removeClass('pd-stepping');
+		});
+	}
+
+	function pdWait(ms)
+	{
+		return new Promise(function(done){ setTimeout(done, ms); });
+	}
+
+	function pdAnim(el, frames, ms, ease)
+	{
+		return el.animate(frames, { duration: ms, easing: ease || 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }).finished;
+	}
+
+	function pdStepParts($slot)
+	{
+		return { step: $slot.find('.pd-step')[0], text: $slot.find('.pd-steptext')[0], strike: $slot.find('.pd-strike')[0], tick: $slot.find('.pd-tick')[0] };
+	}
+
+	function pdStepClear(els)
+	{
+		els.forEach(function(el){
+			el.getAnimations().forEach(function(a){ a.cancel(); });
+		});
+	}
+
+	// A tick: the line draws through the Step as it dims and the check pops in
+	// below, then the Step slides up and out and the next rises in. On the last
+	// Step the motion stops at the check, which is where the celebration starts.
+	function pdTick($slot, m, from, last, shown)
+	{
+		var p = pdStepParts($slot);
+		return Promise.all([
+			pdAnim(p.strike, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 260),
+			pdAnim(p.text, [{ opacity: 1 }, { opacity: 0.45 }], 260),
+			pdAnim(p.tick, [{ transform: 'scale(0)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 320)
+		]).then(function(){
+			return pdWait(140);
+		}).then(function(){
+			if (last)
+				return;
+			return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-60px)', opacity: 0 }], 200, 'ease-in').then(function(){
+				$(p.text).text(m.checklist[from + 1]);
+				shown();
+				pdStepClear([p.text, p.strike, p.tick]);
+				return pdAnim(p.step, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 300);
+			}).then(function(){
+				pdStepClear([p.step, p.text, p.strike, p.tick]);
+			});
+		});
+	}
+
+	// An untick, the tick reversed: the Step slides down and out, the one before
+	// rises in from above still struck, and its line and check undraw.
+	function pdUntick($slot, m, from, shown)
+	{
+		var p = pdStepParts($slot);
+		return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], 200, 'ease-in').then(function(){
+			$(p.text).text(m.checklist[from - 1]);
+			shown();
+			pdAnim(p.strike, [{ transform: 'scaleX(1)' }], 1);
+			pdAnim(p.text, [{ opacity: 0.45 }], 1);
+			pdAnim(p.tick, [{ transform: 'scale(1)' }], 1);
+			return pdAnim(p.step, [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 280);
+		}).then(function(){
+			return Promise.all([
+				pdAnim(p.strike, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 240),
+				pdAnim(p.text, [{ opacity: 0.45 }, { opacity: 1 }], 240),
+				pdAnim(p.tick, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], 200)
+			]);
+		}).then(function(){
+			pdStepClear([p.step, p.text, p.strike, p.tick]);
+		});
+	}
+
+	// @section Play deck: moving, finishing, gesture
 	function movePlayDeck(delta, from)
 	{
 		if (playDeck.celebrating) // moving on during the celebration: the Card after the finished one is now at its position
@@ -2757,15 +3030,30 @@
 		return false;
 	});
 
+	// Opening the app: back into the Play deck on the Step card it was closed on,
+	// as Checklist.resume decides; otherwise the board as usual.
+	function resumePlayDeck()
+	{
+		var $wip = $('.wrap .board .wip-list');
+		var cards = $wip.find('.card').toArray();
+		var r = Checklist.resume(NB.storage.getJson(pdKey()), cards.map(function(c){ return cardMeta($(c)).checklistId; }));
+		if (r.state)
+			NB.storage.setJson(pdKey(), r.state);
+		if (r.id !== null)
+			openPlayDeck($wip, cards.findIndex(function(c){ return cardMeta($(c)).checklistId == r.id; }), true);
+	}
+
 
 	/*
 	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
 	 *	gym-tracker's swipe rail. The Card follows it along the axis it locked to
 	 *	(up and down damped, up raising only its foot) and PlayDeck.gesture says what a release means; PD_ACTIONS
-	 *	maps each result to what it does. Up and down only reveal DONE and EXIT.
+	 *	maps each result to what it does. On a Card without a Checklist up and down
+	 *	reveal DONE and EXIT; on a Checklist Card the page maps them to Step actions
+	 *	(Checklist.swipe).
 	 *	Only the first pointer drags, and a cancelled one springs back.
 	 */
-	var PD_ACTIONS = { next: function(from){ movePlayDeck(1, from); }, prev: function(from){ movePlayDeck(-1, from); }, exit: revealPlayDeckExit, done: revealPlayDeckDone };
+	var PD_ACTIONS = { next: function(from){ playDeck.finishing || movePlayDeck(1, from); }, prev: function(from){ playDeck.finishing || movePlayDeck(-1, from); }, exit: function(){ pdStepSwipe('down') || revealPlayDeckExit(); }, done: function(){ pdStepSwipe('up') || revealPlayDeckDone(); } };
 	var pdDrag = null, pdPaint = 0;
 
 	// One of DONE and EXIT shows at a time.
@@ -2785,11 +3073,12 @@
 		if (d.celebrating || ! $card.length || ! $to.length || ! $.contains(d.list, $card[0]))
 			return;
 		d.celebrating = true;
+		var $shown = $('.pd-active').hasClass('pd-step-open') ? $('.pd-active .pd-stepcard') : $('.pd-active .pd-card');
 		pdCancelDrag();
 		hidePlayDeckReveals();
 		moveCardTo($card, $to);
 		applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
-		cardMoved($card, false, $('.pd-active .pd-card'));
+		cardMoved($card, false, $shown);
 		saveBoard();
 		d.cards.splice(d.index, 1);
 		d.landTimer = setTimeout(function(){
@@ -2898,6 +3187,7 @@
 	});
 
 	$('body').on('click', '.pd-exit', function(){
+		pdProgress({ type: 'closed' });
 		closePlayDeck();
 	});
 
@@ -2907,6 +3197,7 @@
 		if (playDeckPops) { playDeckPops--; return; }
 		if (! playDeckHistory) return;
 		playDeckHistory = false; // Back already took the entry
+		pdProgress({ type: 'closed' });
 		closePlayDeck();
 	});
 
@@ -3132,6 +3423,7 @@
 
 	//
 	// Enter, on its own, finishes a List title, and saves and closes the Card editor.
+	// (Not in the Checklist box, which isn't a .edit: Enter there inserts a newline, one Step per line.)
 	$('.wrap').on('keydown', '.board .edit', function(ev){
 
 		var plain = ! (ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey);
@@ -3172,9 +3464,20 @@
 	});
 
 	// The Schedule and Due lines' words keep the focus where it is, like the Priority buttons.
-	$('.wrap').on('mousedown', '.board .card-schedule, .board .card-due', function(ev){
+	$('.wrap').on('mousedown', '.board .card-schedule, .board .card-checklist, .board .card-due', function(ev){
 		if (! $(ev.target).is(':input'))
 			ev.preventDefault();
+	});
+
+	// "Add checklist" opens its box, ready to type in.
+	$('.wrap').on('change', '.board .card .checklist-on', function(){
+		var $card = $(this).closest('.card');
+		var on = this.checked;
+		$card.toggleClass('check-on', on);
+		if (on)
+			$card.find('.checklist-text').trigger('input').focus();
+		else
+			$card.children('.edit').focus();
 	});
 
 	// The day a Due date was picked, which the save checks it against
@@ -3184,14 +3487,14 @@
 	});
 
 	//
-	$('.wrap').on('input propertychange', '.board .card .edit', function(){
+	$('.wrap').on('input propertychange', '.board .card .edit, .board .card .checklist-text', function(){
 
 		var delta = $(this).outerHeight() - $(this).height();
 
 		$(this).height(10);
 
-		if (this.scrollHeight > this.clientHeight)
-			$(this).height(this.scrollHeight - delta);
+		if (this.scrollHeight > this.clientHeight) // scrollHeight leaves the borders out
+			$(this).height(this.scrollHeight + this.offsetHeight - this.clientHeight - delta);
 	});
 
 	// @section Handlers: boards, undo/redo, Lists
@@ -3265,7 +3568,9 @@
 		$card.data('prioEdit', p);
 		$(this).attr('aria-checked', 'true').siblings().attr('aria-checked', 'false');
 		showPriority($card, p);
+		showChecklistLine($card, p);
 		showScheduleLine($card, p);
+		sizeChecklistBox($card);
 		showDueLine($card, p);
 		return false;
 	});
@@ -3449,6 +3754,7 @@
 	}
 
 	showBoard(true);
+	resumePlayDeck();
 
 	//
 	setInterval(adjustListScroller, 100);
@@ -3687,11 +3993,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=26"></script>
-<script src="js/celebrate.js?v=26"></script>
-<script src="js/ranks.js?v=26"></script>
-<script src="js/levelup.js?v=26"></script>
-<script src="js/xp.js?v=26"></script>
-<script src="js/sync.js?v=26"></script>
+<script src="js/cardmenu.js?v=27"></script>
+<script src="js/celebrate.js?v=27"></script>
+<script src="js/ranks.js?v=27"></script>
+<script src="js/levelup.js?v=27"></script>
+<script src="js/xp.js?v=27"></script>
+<script src="js/sync.js?v=27"></script>
 
 </html>
