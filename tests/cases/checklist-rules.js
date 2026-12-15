@@ -53,6 +53,37 @@ const SWIPE = [
     ['down on Step 1 returns to the face', { ticked: 0, open: true }, 'down', 3, { rec: { ticked: 0, open: false }, view: 'face', step: 1 }],
 ];
 
+// Checklist.progress(state, action): the progress kept on this device, state = { recs: { id: { ticked, open } },
+// showing: the id of the Card whose Step card the deck was showing, or null } (null for none yet).
+// actions: { type: 'swipe', id, dir, count } (Checklist.swipe's result plus the new state), 'shown' (the deck
+// landed on the Card id, or on one with no Checklist: id null), 'done' and 'edited' (id's record is dropped),
+// 'closed' (EXIT or Back: only the showing flag goes). → { state, view?, step? }
+const R = (recs, showing) => ({ recs, showing });
+const sw = (id, dir, count) => ({ type: 'swipe', id, dir, count: count || 3 });
+const PROGRESS = [
+    ['up on a face with no state opens Step 1 and notes it showing', null, sw('a', 'up'), { state: R({ a: { ticked: 0, open: true } }, 'a'), view: 'step', step: 1 }],
+    ['up on a Step ticks it, other Cards keep their record', R({ a: { ticked: 1, open: true }, b: { ticked: 2, open: false } }, 'a'), sw('a', 'up'),
+        { state: R({ a: { ticked: 2, open: true }, b: { ticked: 2, open: false } }, 'a'), view: 'step', step: 3 }],
+    ['down on a Step unticks it', R({ a: { ticked: 2, open: true } }, 'a'), sw('a', 'down'), { state: R({ a: { ticked: 1, open: true } }, 'a'), view: 'step', step: 2 }],
+    ['down on Step 1 returns to the face, remembered closed, nothing showing', R({ a: { ticked: 0, open: true } }, 'a'), sw('a', 'down'),
+        { state: R({ a: { ticked: 0, open: false } }, null), view: 'face', step: 1 }],
+    ['up on the last Step finishes: its record and the showing flag go', R({ a: { ticked: 2, open: true }, b: { ticked: 1, open: false } }, 'a'), sw('a', 'up'),
+        { state: R({ b: { ticked: 1, open: false } }, null), view: 'finish', step: 3 }],
+    ['down on a face reveals EXIT and changes nothing', R({ a: { ticked: 1, open: false } }, null), sw('a', 'down'),
+        { state: R({ a: { ticked: 1, open: false } }, null), view: 'exit', step: 2 }],
+    ['landing on a Card whose Step card is open notes it showing', R({ a: { ticked: 1, open: true } }, null), { type: 'shown', id: 'a' }, { state: R({ a: { ticked: 1, open: true } }, 'a') }],
+    ['landing on a Card on its face clears the showing flag', R({ a: { ticked: 1, open: false } }, 'b'), { type: 'shown', id: 'a' }, { state: R({ a: { ticked: 1, open: false } }, null) }],
+    ['landing on a Card with no record clears the showing flag', R({}, 'b'), { type: 'shown', id: 'a' }, { state: R({}, null) }],
+    ['landing on a Card without a Checklist clears it too', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'shown', id: null }, { state: R({ a: { ticked: 1, open: true } }, null) }],
+    ['the Card entering Done drops its record and the flag if it was showing', R({ a: { ticked: 1, open: true }, b: { ticked: 1, open: false } }, 'a'), { type: 'done', id: 'a' },
+        { state: R({ b: { ticked: 1, open: false } }, null) }],
+    ['another Card entering Done leaves the flag', R({ a: { ticked: 1, open: true }, b: { ticked: 1, open: false } }, 'a'), { type: 'done', id: 'b' },
+        { state: R({ a: { ticked: 1, open: true } }, 'a') }],
+    ['an edited Checklist drops its old record', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'edited', id: 'a' }, { state: R({}, null) }],
+    ['done and edited for an id with no record change nothing', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'done', id: 'zz' }, { state: R({ a: { ticked: 1, open: true } }, 'a') }],
+    ['closing the deck clears only the showing flag', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'closed' }, { state: R({ a: { ticked: 1, open: true } }, null) }],
+];
+
 (async () => {
     const app = await openApp(null, { demo: false });
     const { page } = app;
@@ -68,6 +99,11 @@ const SWIPE = [
         for (const [label, rec, dir, count, expected] of SWIPE) {
             assert.deepStrictEqual(await page.evaluate((r, d, n) => Checklist.swipe(r, d, n), rec, dir, count), expected, label);
         }
+        for (const [label, state, action, expected] of PROGRESS) {
+            assert.deepStrictEqual(await page.evaluate((st, a) => Checklist.progress(st, a), state, action), expected, label);
+        }
+        assert.deepStrictEqual(await page.evaluate(() => { const s = { recs: { a: { ticked: 1, open: true } }, showing: 'a' }; Checklist.progress(s, { type: 'swipe', id: 'a', dir: 'up', count: 3 }); Checklist.progress(s, { type: 'done', id: 'a' }); return s; }),
+            { recs: { a: { ticked: 1, open: true } }, showing: 'a' }, 'the state passed in is never changed');
         assert.deepStrictEqual(await page.evaluate(() => { const r = { ticked: 1, open: true }; Checklist.swipe(r, 'up', 3); return r; }), { ticked: 1, open: true }, 'the record passed in is never changed');
         assert.deepStrictEqual(await page.evaluate(() => { const c = { checklist: ['a'], checklistId: 'x' }; Checklist.edited(c, { priority: 'low', on: false, text: '', newId: 'n' }); return c; }),
             { checklist: ['a'], checklistId: 'x' }, 'the Card passed in is never changed');
