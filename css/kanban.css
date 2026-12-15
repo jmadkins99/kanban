@@ -1948,6 +1948,41 @@ button {
 	transition-duration: 420ms;
 }
 
+.pd-step {
+	position: relative;
+}
+
+/* The tick's line through the Step and the check below it, drawn in the day's
+   accent and shown by pdTick's animations. */
+.pd-strike {
+	position: absolute;
+	left: -4%;
+	right: -4%;
+	top: 52%;
+	height: 5px;
+	border-radius: 3px;
+	background: var(--accent-pale);
+	transform: scaleX(0);
+	transform-origin: left;
+}
+
+.pd-tick {
+	position: absolute;
+	bottom: 40px;
+	left: 50%;
+	width: 56px;
+	height: 56px;
+	margin-left: -28px;
+	color: var(--accent-pale);
+	transform: scale(0);
+}
+
+.pd-tick svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
 .pd-steplabel {
 	position: absolute;
 	top: 22px;
