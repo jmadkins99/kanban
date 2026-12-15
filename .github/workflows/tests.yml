@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # Full history and every branch: lint's ?v= bump check (cache-bust.sh)
+      # Full history and every branch: lint's ?v= bump check (the kit's cache-bust.sh)
       # compares the branch with its merge base with origin/main, which a
       # shallow one-branch checkout lacks.
       - uses: actions/checkout@v5
@@ -45,9 +45,6 @@ jobs:
       # this step makes a missing one (the runner preinstalls it) fail in CI.
       - name: shellcheck is installed
         run: shellcheck --version
-      - name: The ?v= check's self-test (tests/check-cache-bust.sh)
-        working-directory: tests
-        run: bash check-cache-bust.sh
 
   cases:
     name: cases (shard ${{ matrix.shard }}/4)
@@ -102,9 +99,10 @@ jobs:
           SYNC_SHARD: ${{ matrix.shard }}/3
         run: bash sync.sh
 
-  # The runner's own self-test (tests/check-runner.sh): pass, fail, FLAKY,
-  # storage isolation on one Chrome, the TEST_CASES guard, the machine-wide
-  # lock, serial cases and a failed app open. Needs puppeteer-core and Chrome.
+  # The self-test of what kanban adds to web-test-kit's runner
+  # (tests/check-runner.sh): all.sh's one lock, serial cases after sync and
+  # verdict line, sync.sh's lock, a failed app open and the board-shown
+  # reload. The runner itself is tested in the kit. Needs puppeteer-core and Chrome.
   runner-selftest:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
@@ -117,7 +115,7 @@ jobs:
       - name: Install the test dependencies
         working-directory: tests
         run: npm ci --silent --no-audit --no-fund
-      - name: Runner self-test (tests/check-runner.sh, the same command as locally)
+      - name: Self-test of all.sh, sync.sh and lib.js (tests/check-runner.sh, the same command as locally)
         working-directory: tests
         run: bash check-runner.sh
 

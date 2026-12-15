@@ -6,13 +6,17 @@
 // page) must be gone afterwards, and the slot's Chrome must still be alive.
 // Run by hand there is no TEST_CHROME_WS and openApp launches a Chrome of its
 // own: that Chrome must have exited. The case checks both.
+const path = require('path');
 const puppeteer = require('puppeteer-core');
 
-// Records every Chrome launched through puppeteer.launch, which is how lib.js
-// starts one. The module's exports can't be patched in place, so lib.js is
-// handed a stand-in that does the same and keeps the browsers it returns.
+// Records every Chrome launched through puppeteer.launch, which is how the
+// kit's launchChrome starts one (with its own copy of puppeteer-core). The
+// module's exports can't be patched in place, so the kit is handed a stand-in
+// that does the same and keeps the browsers it returns.
 const launched = [];
-require.cache[require.resolve('puppeteer-core')].exports = new Proxy(puppeteer, {
+const kitPath = require.resolve('puppeteer-core', { paths: [path.dirname(require.resolve('web-test-kit/lib/chrome'))] });
+const kitPuppeteer = require(kitPath);
+require.cache[kitPath].exports = new Proxy(kitPuppeteer, {
     get: (target, key) => key === 'launch'
         ? async (...args) => { const b = await target.launch(...args); launched.push(b); return b; }
         : target[key],
