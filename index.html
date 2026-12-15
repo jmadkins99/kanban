@@ -1499,6 +1499,10 @@
 		if (fromDone || ! $card.closest('.list').hasClass('done-list'))
 			return;
 
+		var steps = cardMeta($card).checklistId;
+		if (steps)
+			pdProgress({ type: 'done', id: steps });
+
 		var xp = XP.award(cardMeta($card));
 		if (window.Celebrate) Celebrate.done(($shown || $card)[0], xp);
 	}
@@ -2658,7 +2662,12 @@
 				applyDue($item, due);
 
 			if (check && check.changed)
+			{
+				var old = cardMeta($item).checklistId;
+				if (old)
+					pdProgress({ type: 'edited', id: old });
 				applyChecklist($item, check);
+			}
 
 			updatePageTitle();
 			saveBoard();
@@ -2684,7 +2693,22 @@
 	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted } while open
 	var playDeckHistory = false; // an entry it pushed
 	var playDeckPops = 0;        // popstates of entries it took back itself
-	var pdSteps = {};           // Checklist id -> { ticked, open }: a Checklist Card's progress, in memory (Checklist.swipe)
+
+	// Checklist progress is kept on this device, in localStorage under the board's
+	// id, as the Checklist module (Checklist.progress) decides. Nothing syncs.
+	function pdProgress(action)
+	{
+		var key = 'checklist.' + NB.board.id;
+		var r = Checklist.progress(NB.storage.getJson(key), action);
+		NB.storage.setJson(key, r.state);
+		return r;
+	}
+
+	function pdRecord(id)
+	{
+		var st = NB.storage.getJson('checklist.' + NB.board.id);
+		return st && st.recs[id];
+	}
 
 	function openPlayDeck($list)
 	{
@@ -2762,6 +2786,8 @@
 			$(this).find('.pd-name').text(getText($card.find('.text')));
 		});
 		pdFillSteps();
+		var shown = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		pdProgress({ type: 'shown', id: shown ? shown.checklistId : null });
 		pdShowCount();
 		tickPlayDeck(Date.now());
 
@@ -2804,7 +2830,7 @@
 
 	function pdShowStep($slot, m)
 	{
-		var rec = pdSteps[m.checklistId];
+		var rec = pdRecord(m.checklistId);
 		$slot.toggleClass('pd-step-open', !! (rec && rec.open));
 		$slot.find('.pd-steptext').text(m.checklist[rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0]);
 	}
@@ -2815,7 +2841,7 @@
 		var $slot = $('.pd-slot.pd-active'), m = pdChecklistOf($(playDeck.cards[playDeck.index]));
 		var n = playDeck.cards.length + (playDeck.celebrating ? 1 : 0);
 		$('.pd-count').text($slot.hasClass('pd-step-open') && m
-			? 'Step ' + (pdSteps[m.checklistId].ticked + 1) + ' of ' + m.checklist.length
+			? 'Step ' + (pdRecord(m.checklistId).ticked + 1) + ' of ' + m.checklist.length
 			: (playDeck.index + 1) + ' of ' + n);
 	}
 
@@ -2829,8 +2855,8 @@
 			return false;
 		if (playDeck.finishing)
 			return true;
-		var was = pdSteps[m.checklistId] || { ticked: 0, open: false };
-		var r = Checklist.swipe(pdSteps[m.checklistId], dir, m.checklist.length);
+		var was = pdRecord(m.checklistId) || { ticked: 0, open: false };
+		var r = pdProgress({ type: 'swipe', id: m.checklistId, dir: dir, count: m.checklist.length });
 		if (r.view == 'exit')
 			return revealPlayDeckExit(), true;
 		var $slot = $('.pd-slot.pd-active');
@@ -2848,12 +2874,11 @@
 			});
 			return true;
 		}
-		pdSteps[m.checklistId] = r.rec;
-		$slot.toggleClass('pd-step-open', r.rec.open);
+		$slot.toggleClass('pd-step-open', r.view == 'step');
 		pdShowCount();
 		pdStepQueue($slot, ! was.open ? function(){ return pdWait(420); }
-			: ! r.rec.open ? function(){ return pdWait(380); }
-			: r.rec.ticked > was.ticked ? function(){ return pdTick($slot, m, was.ticked, false); }
+			: r.view == 'face' ? function(){ return pdWait(380); }
+			: r.step - 1 > was.ticked ? function(){ return pdTick($slot, m, was.ticked, false); }
 			: function(){ return pdUntick($slot, m, was.ticked); });
 		return true;
 	}
@@ -2997,9 +3022,6 @@
 		if (d.celebrating || ! $card.length || ! $to.length || ! $.contains(d.list, $card[0]))
 			return;
 		d.celebrating = true;
-		var steps = pdChecklistOf($card);
-		if (steps)
-			delete pdSteps[steps.checklistId];
 		var $shown = $('.pd-active').hasClass('pd-step-open') ? $('.pd-active .pd-stepcard') : $('.pd-active .pd-card');
 		pdCancelDrag();
 		hidePlayDeckReveals();
@@ -3114,6 +3136,7 @@
 	});
 
 	$('body').on('click', '.pd-exit', function(){
+		pdProgress({ type: 'closed' });
 		closePlayDeck();
 	});
 
@@ -3123,6 +3146,7 @@
 		if (playDeckPops) { playDeckPops--; return; }
 		if (! playDeckHistory) return;
 		playDeckHistory = false; // Back already took the entry
+		pdProgress({ type: 'closed' });
 		closePlayDeck();
 	});
 
