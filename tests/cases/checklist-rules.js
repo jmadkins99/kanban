@@ -36,6 +36,23 @@ const EDITED = [
     ['a Card of another Priority with none stays with none', {}, pick({ priority: 'medium', text: 'a' }), { steps: null, id: null, changed: false }],
 ];
 
+// Checklist.swipe(rec, dir, count): what an up or down swipe does on a Checklist Card of count Steps,
+// rec being the saved { ticked, open } (null for none yet) → { rec, view, step }. view: 'step' (the Step
+// card shows Step `step`, from 1), 'face', 'exit' (reveal EXIT, rec unchanged) or 'finish' (the last Step
+// was ticked: the Card goes to Done and its record is gone, rec null).
+const SWIPE = [
+    ['up on the face with no record opens Step 1', null, 'up', 3, { rec: { ticked: 0, open: true }, view: 'step', step: 1 }],
+    ['up on the face keeps the ticks made before', { ticked: 2, open: false }, 'up', 3, { rec: { ticked: 2, open: true }, view: 'step', step: 3 }],
+    ['down on the face reveals EXIT and changes nothing', { ticked: 1, open: false }, 'down', 3, { rec: { ticked: 1, open: false }, view: 'exit', step: 2 }],
+    ['down on the face with no record reveals EXIT', null, 'down', 3, { rec: null, view: 'exit', step: 1 }],
+    ['up on a Step ticks it and shows the next', { ticked: 0, open: true }, 'up', 3, { rec: { ticked: 1, open: true }, view: 'step', step: 2 }],
+    ['up on the second-last Step shows the last, not Done', { ticked: 1, open: true }, 'up', 3, { rec: { ticked: 2, open: true }, view: 'step', step: 3 }],
+    ['up on the last Step finishes the Card', { ticked: 2, open: true }, 'up', 3, { rec: null, view: 'finish', step: 3 }],
+    ['up on the only Step finishes the Card', { ticked: 0, open: true }, 'up', 1, { rec: null, view: 'finish', step: 1 }],
+    ['down on a later Step unticks the one before', { ticked: 2, open: true }, 'down', 3, { rec: { ticked: 1, open: true }, view: 'step', step: 2 }],
+    ['down on Step 1 returns to the face', { ticked: 0, open: true }, 'down', 3, { rec: { ticked: 0, open: false }, view: 'face', step: 1 }],
+];
+
 (async () => {
     const app = await openApp(null, { demo: false });
     const { page } = app;
@@ -48,6 +65,10 @@ const EDITED = [
         for (const [label, card, picked, expected] of EDITED) {
             assert.deepStrictEqual(await page.evaluate((c, p) => Checklist.edited(c, p), card, picked), expected, label);
         }
+        for (const [label, rec, dir, count, expected] of SWIPE) {
+            assert.deepStrictEqual(await page.evaluate((r, d, n) => Checklist.swipe(r, d, n), rec, dir, count), expected, label);
+        }
+        assert.deepStrictEqual(await page.evaluate(() => { const r = { ticked: 1, open: true }; Checklist.swipe(r, 'up', 3); return r; }), { ticked: 1, open: true }, 'the record passed in is never changed');
         assert.deepStrictEqual(await page.evaluate(() => { const c = { checklist: ['a'], checklistId: 'x' }; Checklist.edited(c, { priority: 'low', on: false, text: '', newId: 'n' }); return c; }),
             { checklist: ['a'], checklistId: 'x' }, 'the Card passed in is never changed');
 
