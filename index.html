@@ -2857,15 +2857,29 @@
 	function pdShowCount()
 	{
 		var $slot = $('.pd-slot.pd-active'), m = pdChecklistOf($(playDeck.cards[playDeck.index]));
-		var n = playDeck.cards.length + (playDeck.celebrating ? 1 : 0);
 		$('.pd-count').text($slot.hasClass('pd-step-open') && m
 			? 'Step ' + (pdRecord(m.checklistId).ticked + 1) + ' of ' + m.checklist.length
-			: (playDeck.index + 1) + ' of ' + n);
+			: pdFaceCount());
+	}
+
+	function pdFaceCount()
+	{
+		return (playDeck.index + 1) + ' of ' + (playDeck.cards.length + (playDeck.celebrating ? 1 : 0));
+	}
+
+	// Writes the count a swipe led to, unless its slot has left the screen since
+	// (a sideways move or the deck closing), whose count showPlayDeckCard or the
+	// next deck has already set.
+	function pdSetCount($slot, text)
+	{
+		if (playDeck && $slot.hasClass('pd-active') && $.contains(document.documentElement, $slot[0]))
+			$('.pd-count').text(text);
 	}
 
 	// Up or down on a Checklist Card, as Checklist.swipe says; false for a Card without one.
-	// The progress and the "Step N of M" line change at once; the motion follows
-	// in order on the slot's queue, so quick swipes are each played and counted once.
+	// The progress changes at once; the motion follows in order on the slot's queue,
+	// so quick swipes are each played and counted once. The "Step N of M" line
+	// changes when the new Step shows, which pdTick and pdUntick tell it.
 	function pdStepSwipe(dir)
 	{
 		var m = pdChecklistOf($(playDeck.cards[playDeck.index]));
@@ -2893,11 +2907,12 @@
 			return true;
 		}
 		$slot.toggleClass('pd-step-open', r.view == 'step');
-		pdShowCount();
-		pdStepQueue($slot, ! was.open ? function(){ return pdWait(420); }
-			: r.view == 'face' ? function(){ return pdWait(380); }
-			: r.step - 1 > was.ticked ? function(){ return pdTick($slot, m, was.ticked, false); }
-			: function(){ return pdUntick($slot, m, was.ticked); });
+		var count = r.view == 'step' ? 'Step ' + r.step + ' of ' + m.checklist.length : null;
+		var counted = function(){ pdSetCount($slot, count); };
+		pdStepQueue($slot, ! was.open ? function(){ pdSetCount($slot, count); return pdWait(420); }
+			: r.view == 'face' ? function(){ pdSetCount($slot, pdFaceCount()); return pdWait(380); }
+			: r.step - 1 > was.ticked ? function(){ return pdTick($slot, m, was.ticked, false, counted); }
+			: function(){ return pdUntick($slot, m, was.ticked, counted); });
 		return true;
 	}
 
@@ -2939,7 +2954,7 @@
 	// A tick: the line draws through the Step as it dims and the check pops in
 	// below, then the Step slides up and out and the next rises in. On the last
 	// Step the motion stops at the check, which is where the celebration starts.
-	function pdTick($slot, m, from, last)
+	function pdTick($slot, m, from, last, shown)
 	{
 		var p = pdStepParts($slot);
 		return Promise.all([
@@ -2953,6 +2968,7 @@
 				return;
 			return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-60px)', opacity: 0 }], 200, 'ease-in').then(function(){
 				$(p.text).text(m.checklist[from + 1]);
+				shown();
 				pdStepClear([p.text, p.strike, p.tick]);
 				return pdAnim(p.step, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 300);
 			}).then(function(){
@@ -2963,11 +2979,12 @@
 
 	// An untick, the tick reversed: the Step slides down and out, the one before
 	// rises in from above still struck, and its line and check undraw.
-	function pdUntick($slot, m, from)
+	function pdUntick($slot, m, from, shown)
 	{
 		var p = pdStepParts($slot);
 		return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], 200, 'ease-in').then(function(){
 			$(p.text).text(m.checklist[from - 1]);
+			shown();
 			pdAnim(p.strike, [{ transform: 'scaleX(1)' }], 1);
 			pdAnim(p.text, [{ opacity: 0.45 }], 1);
 			pdAnim(p.tick, [{ transform: 'scale(1)' }], 1);
