@@ -1499,9 +1499,9 @@
 		if (fromDone || ! $card.closest('.list').hasClass('done-list'))
 			return;
 
-		var steps = cardMeta($card).checklistId;
-		if (steps)
-			pdProgress({ type: 'done', id: steps });
+		var checklistId = cardMeta($card).checklistId;
+		if (checklistId)
+			pdProgress({ type: 'done', id: checklistId });
 
 		var xp = XP.award(cardMeta($card));
 		if (window.Celebrate) Celebrate.done(($shown || $card)[0], xp);
@@ -2463,6 +2463,7 @@
 			history.pushState({ cardEditor: true }, '');
 			editorHistory = true;
 		}
+		sizeChecklistBox($card);
 	}
 
 	function closeCardEditor($card)
@@ -2560,6 +2561,13 @@
 			$line.find('.checklist-text').val(steps.join('\n'));
 			$card.toggleClass('check-on', steps.length > 0);
 		}
+	}
+
+	// The Checklist box fills with its Steps while hidden, so it is sized to them
+	// once it shows (a hidden box measures nothing).
+	function sizeChecklistBox($card)
+	{
+		$card.find('.checklist-text:visible').trigger('input');
 	}
 
 	// A fresh id for a Checklist that was just made or changed.
@@ -2696,21 +2704,28 @@
 
 	// Checklist progress is kept on this device, in localStorage under the board's
 	// id, as the Checklist module (Checklist.progress) decides. Nothing syncs.
+	function pdKey()
+	{
+		return 'checklist.' + NB.board.id;
+	}
+
 	function pdProgress(action)
 	{
-		var key = 'checklist.' + NB.board.id;
-		var r = Checklist.progress(NB.storage.getJson(key), action);
-		NB.storage.setJson(key, r.state);
+		var r = Checklist.progress(NB.storage.getJson(pdKey()), action);
+		NB.storage.setJson(pdKey(), r.state);
 		return r;
 	}
 
 	function pdRecord(id)
 	{
-		var st = NB.storage.getJson('checklist.' + NB.board.id);
+		var st = NB.storage.getJson(pdKey());
 		return st && st.recs[id];
 	}
 
-	function openPlayDeck($list, index)
+	// With `resumed`, the page was reloaded with the deck open: its history entry
+	// (and state) survived the reload, so the deck takes that entry over instead of
+	// pushing another on top of it.
+	function openPlayDeck($list, index, resumed)
 	{
 		if (playDeck || ! $list.find('.card').length)
 			return;
@@ -2730,7 +2745,9 @@
 		$layer.focus();
 		showPlayDeckCard();
 
-		if (window.history && history.pushState)
+		if (resumed && history.state && history.state.playDeck)
+			playDeckHistory = true;
+		else if (window.history && history.pushState)
 		{
 			history.pushState({ playDeck: true }, '');
 			playDeckHistory = true;
@@ -2805,6 +2822,7 @@
 		});
 	}
 
+	// @section Play deck: Step card rendering and animation
 	// A Card's Checklist meta, or null for a Card without one.
 	function pdChecklistOf($card)
 	{
@@ -2965,6 +2983,7 @@
 		});
 	}
 
+	// @section Play deck: moving, finishing, gesture
 	function movePlayDeck(delta, from)
 	{
 		if (playDeck.celebrating) // moving on during the celebration: the Card after the finished one is now at its position
@@ -2998,13 +3017,13 @@
 	// as Checklist.resume decides; otherwise the board as usual.
 	function resumePlayDeck()
 	{
-		var $wip = $('.wrap .board .wip-list'), key = 'checklist.' + NB.board.id;
+		var $wip = $('.wrap .board .wip-list');
 		var cards = $wip.find('.card').toArray();
-		var r = Checklist.resume(NB.storage.getJson(key), cards.map(function(c){ return cardMeta($(c)).checklistId; }));
+		var r = Checklist.resume(NB.storage.getJson(pdKey()), cards.map(function(c){ return cardMeta($(c)).checklistId; }));
 		if (r.state)
-			NB.storage.setJson(key, r.state);
+			NB.storage.setJson(pdKey(), r.state);
 		if (r.id !== null)
-			openPlayDeck($wip, cards.findIndex(function(c){ return cardMeta($(c)).checklistId == r.id; }));
+			openPlayDeck($wip, cards.findIndex(function(c){ return cardMeta($(c)).checklistId == r.id; }), true);
 	}
 
 
@@ -3012,7 +3031,9 @@
 	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
 	 *	gym-tracker's swipe rail. The Card follows it along the axis it locked to
 	 *	(up and down damped, up raising only its foot) and PlayDeck.gesture says what a release means; PD_ACTIONS
-	 *	maps each result to what it does. Up and down only reveal DONE and EXIT.
+	 *	maps each result to what it does. On a Card without a Checklist up and down
+	 *	reveal DONE and EXIT; on a Checklist Card the page maps them to Step actions
+	 *	(Checklist.swipe).
 	 *	Only the first pointer drags, and a cancelled one springs back.
 	 */
 	var PD_ACTIONS = { next: function(from){ playDeck.finishing || movePlayDeck(1, from); }, prev: function(from){ playDeck.finishing || movePlayDeck(-1, from); }, exit: function(){ pdStepSwipe('down') || revealPlayDeckExit(); }, done: function(){ pdStepSwipe('up') || revealPlayDeckDone(); } };
@@ -3385,6 +3406,7 @@
 
 	//
 	// Enter, on its own, finishes a List title, and saves and closes the Card editor.
+	// (Not in the Checklist box, which isn't a .edit: Enter there inserts a newline, one Step per line.)
 	$('.wrap').on('keydown', '.board .edit', function(ev){
 
 		var plain = ! (ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey);
@@ -3454,8 +3476,8 @@
 
 		$(this).height(10);
 
-		if (this.scrollHeight > this.clientHeight)
-			$(this).height(this.scrollHeight - delta);
+		if (this.scrollHeight > this.clientHeight) // scrollHeight leaves the borders out
+			$(this).height(this.scrollHeight + this.offsetHeight - this.clientHeight - delta);
 	});
 
 	// @section Handlers: boards, undo/redo, Lists
@@ -3531,6 +3553,7 @@
 		showPriority($card, p);
 		showChecklistLine($card, p);
 		showScheduleLine($card, p);
+		sizeChecklistBox($card);
 		showDueLine($card, p);
 		return false;
 	});

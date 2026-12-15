@@ -13,8 +13,9 @@
  *     index    the current Card's position from 0, count how many Cards there are
  *
  * PlayDeck.gesture(drag)  'next' (a left drag), 'prev' (a right drag),
- *   'done' (an up drag: reveal DONE), 'exit' (a down drag: reveal EXIT) or
- *   null for nothing. Only the locked axis counts, whatever the other one did
+ *   'done' (an up drag), 'exit' (a down drag) or null for nothing. The page
+ *   decides what 'done' and 'exit' do: reveal DONE or EXIT on a Card without a
+ *   Checklist, a Step action (Checklist.swipe) on one with. Only the locked axis counts, whatever the other one did
  *   since; no axis is null. Sideways (axis 'x') commits past 18% of the
  *   width, or on a flick (over 0.45 px/ms and over 22px). Vertically (axis
  *   'y') it commits past 58px, or on a flick. A flick has to move the same

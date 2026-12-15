@@ -1485,6 +1485,7 @@ button {
 	outline: 1px solid var(--accent-hi);
 }
 
+/* @section Card editor: Checklist box */
 /* "Add checklist" under the Schedule line, and its box of one Step per line,
    which grows with its lines. */
 .board .card.in-editor.sched-on .card-checklist {
@@ -1923,6 +1924,7 @@ button {
 	color: #e6e6f2;
 }
 
+/* @section Play deck: Step card */
 /* The Step card: a full deck Card that slides up from below over the Card's
    face while the face sinks back and fades. Transforms and opacity only. */
 .pd-stepcard {

@@ -21,10 +21,11 @@
  *   { ticked, open }: how many Steps are ticked and whether its Step card is
  *   open (null for none yet); dir is 'up' or 'down'.
  *   → { rec, view, step }, rec being the new progress (never the one passed in,
- *   which is not changed) and step the Step shown, from 1. view is 'step' (the
- *   Step card shows), 'face' (back on the Card's face), 'exit' (down on the
- *   face: reveal EXIT, rec unchanged) or 'finish' (up on the last Step: the Card
- *   goes to Done, rec null as its progress is gone)
+ *   which is not changed) and step a Step number from 1. view is 'step' (the
+ *   Step card shows Step `step`), 'face' (back on the Card's face; step is 1),
+ *   'exit' (down on the face: reveal EXIT, rec unchanged; step is the Step the
+ *   next up swipe would show) or 'finish' (up on the last Step: the Card goes
+ *   to Done, rec null as its progress is gone; step is count)
  * Checklist.progress(state, action)  the progress kept on this device, as one
  *   state = { recs: { id: { ticked, open } }, showing } (null for none yet):
  *   a record per Checklist id, and showing, the id of the Card whose Step card
