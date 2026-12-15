@@ -52,7 +52,7 @@ jobs:
         {"name":"sync (shard 1/3)","java":true,"run":"cd tests && npm ci --silent --no-audit --no-fund && cd ../firebase && npx -y firebase-tools@15.36.0 --version && npx -y firebase-tools@15.36.0 setup:emulators:firestore && cd ../tests && SYNC_SHARD=1/3 bash sync.sh"},
         {"name":"sync (shard 2/3)","java":true,"run":"cd tests && npm ci --silent --no-audit --no-fund && cd ../firebase && npx -y firebase-tools@15.36.0 --version && npx -y firebase-tools@15.36.0 setup:emulators:firestore && cd ../tests && SYNC_SHARD=2/3 bash sync.sh"},
         {"name":"sync (shard 3/3)","java":true,"run":"cd tests && npm ci --silent --no-audit --no-fund && cd ../firebase && npx -y firebase-tools@15.36.0 --version && npx -y firebase-tools@15.36.0 setup:emulators:firestore && cd ../tests && SYNC_SHARD=3/3 bash sync.sh"},
-        {"name":"runner-selftest","run":"cd tests && npm ci --silent --no-audit --no-fund && bash check-runner.sh"}]
+        {"name":"runner-selftest","run":"cd tests && npm ci --silent --no-audit --no-fund && bash check-runner.sh && false"}]
 
   # The site's files, packed as the "github-pages" artifact. A job of its own,
   # GitHub's starter layout: deploy-pages in the same job looked for the
