@@ -41,6 +41,7 @@ const LISTS = [
         for (let i = 1; i <= 6; i++) { await page.mouse.move(x + dx * i / 6, y + dy * i / 6); await sleep(20); }
         await page.mouse.up();
         await sleep(550);
+        await page.waitForFunction(() => !$('.pd-stepping').length); // the Step's motion has played out
     };
     const side = (dir) => drag(dir * Math.round(page.viewport().width * 0.4), 0);
     const up = () => drag(0, -120);
