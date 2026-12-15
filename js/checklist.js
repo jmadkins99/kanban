@@ -25,6 +25,18 @@
  *   Step card shows), 'face' (back on the Card's face), 'exit' (down on the
  *   face: reveal EXIT, rec unchanged) or 'finish' (up on the last Step: the Card
  *   goes to Done, rec null as its progress is gone)
+ * Checklist.progress(state, action)  the progress kept on this device, as one
+ *   state = { recs: { id: { ticked, open } }, showing } (null for none yet):
+ *   a record per Checklist id, and showing, the id of the Card whose Step card
+ *   the deck was showing, or null. action is
+ *     { type: 'swipe', id, dir, count }  Checklist.swipe on that Card's record
+ *     { type: 'shown', id }  the deck landed on Card id (null: a Card with no Checklist)
+ *     { type: 'done', id }   the Card entered Done
+ *     { type: 'edited', id } the Card's Checklist was edited; id is the old one
+ *     { type: 'closed' }     EXIT or Back
+ *   → { state, view, step } (view and step only for a swipe, as swipe gives
+ *   them). The state passed in is never changed. There is no date in it: it never
+ *   expires by day.
  */
 (function () {
   function parse(text)
@@ -69,5 +81,36 @@
     return { rec: { ticked: 0, open: false }, view: 'face', step: 1 };
   }
 
-  window.Checklist = { parse: parse, edited: edited, swipe: swipe };
+  function progress(state, action)
+  {
+    var recs = {};
+    Object.keys(state ? state.recs : {}).forEach(function (id) { recs[id] = state.recs[id]; });
+    var showing = state ? state.showing : null;
+    var out = {};
+    switch (action.type)
+    {
+      case 'swipe':
+        var r = swipe(recs[action.id], action.dir, action.count);
+        if (r.rec) recs[action.id] = r.rec; else delete recs[action.id];
+        if (r.view == 'step') showing = action.id;
+        else if (r.view != 'exit') showing = null;
+        out = { view: r.view, step: r.step };
+        break;
+      case 'shown':
+        showing = action.id !== null && recs[action.id] && recs[action.id].open ? action.id : null;
+        break;
+      case 'done':
+      case 'edited':
+        delete recs[action.id];
+        if (showing == action.id) showing = null;
+        break;
+      case 'closed':
+        showing = null;
+        break;
+    }
+    out.state = { recs: recs, showing: showing };
+    return out;
+  }
+
+  window.Checklist = { parse: parse, edited: edited, swipe: swipe, progress: progress };
 })();
