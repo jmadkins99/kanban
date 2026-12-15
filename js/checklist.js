@@ -37,6 +37,12 @@
  *   → { state, view, step } (view and step only for a swipe, as swipe gives
  *   them). The state passed in is never changed. There is no date in it: it never
  *   expires by day.
+ * Checklist.resume(state, ids)  what opening the app does about the saved
+ *   progress, ids being the Checklist ids of the Cards now in WIP
+ *   → { id, state }: id is the Card to reopen the Play deck on (the one whose
+ *   Step card the deck was showing, if it is still in WIP), or null to open the
+ *   board; state is the progress to keep, which drops that Card's record and the
+ *   showing flag when the Card is gone. The state passed in is never changed.
  */
 (function () {
   function parse(text)
@@ -112,5 +118,14 @@
     return out;
   }
 
-  window.Checklist = { parse: parse, edited: edited, swipe: swipe, progress: progress };
+  function resume(state, ids)
+  {
+    if (! state || state.showing === null || state.showing === undefined)
+      return { id: null, state: state };
+    if (ids.indexOf(state.showing) >= 0)
+      return { id: state.showing, state: state };
+    return { id: null, state: progress(state, { type: 'done', id: state.showing }).state };
+  }
+
+  window.Checklist = { parse: parse, edited: edited, swipe: swipe, progress: progress, resume: resume };
 })();

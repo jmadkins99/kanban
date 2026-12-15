@@ -84,6 +84,19 @@ const PROGRESS = [
     ['closing the deck clears only the showing flag', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'closed' }, { state: R({ a: { ticked: 1, open: true } }, null) }],
 ];
 
+// Checklist.resume(state, ids): on app open, the saved progress state and the Checklist ids of the Cards now in
+// WIP → { id, state }: id is the Card to reopen the Play deck on (its record says the Step), or null to open the
+// board; state is what to keep (the remembered Card's record is dropped when that Card is not in WIP).
+const RESUME = [
+    ['the deck was on a Step card of a Card in WIP: reopen on it', R({ a: { ticked: 1, open: true } }, 'a'), ['b', 'a'], { id: 'a', state: R({ a: { ticked: 1, open: true } }, 'a') }],
+    ['no flag: open the board and change nothing', R({ a: { ticked: 1, open: true } }, null), ['a'], { id: null, state: R({ a: { ticked: 1, open: true } }, null) }],
+    ['no saved state: open the board', null, ['a'], { id: null, state: null }],
+    ['the Card is gone from WIP: open the board, drop its record and the flag, keep the others', R({ a: { ticked: 1, open: true }, b: { ticked: 2, open: false } }, 'a'), ['b'],
+        { id: null, state: R({ b: { ticked: 2, open: false } }, null) }],
+    ['no Cards in WIP: open the board and drop the record', R({ a: { ticked: 1, open: true } }, 'a'), [], { id: null, state: R({}, null) }],
+    ['a flag with an id that only looks like one in WIP is gone', R({ a1: { ticked: 1, open: true } }, 'a1'), ['a'], { id: null, state: R({}, null) }],
+];
+
 (async () => {
     const app = await openApp(null, { demo: false });
     const { page } = app;
@@ -102,6 +115,11 @@ const PROGRESS = [
         for (const [label, state, action, expected] of PROGRESS) {
             assert.deepStrictEqual(await page.evaluate((st, a) => Checklist.progress(st, a), state, action), expected, label);
         }
+        for (const [label, state, ids, expected] of RESUME) {
+            assert.deepStrictEqual(await page.evaluate((st, i) => Checklist.resume(st, i), state, ids), expected, label);
+        }
+        assert.deepStrictEqual(await page.evaluate(() => { const s = { recs: { a: { ticked: 1, open: true } }, showing: 'a' }; Checklist.resume(s, []); return s; }),
+            { recs: { a: { ticked: 1, open: true } }, showing: 'a' }, 'resume never changes the state passed in');
         assert.deepStrictEqual(await page.evaluate(() => { const s = { recs: { a: { ticked: 1, open: true } }, showing: 'a' }; Checklist.progress(s, { type: 'swipe', id: 'a', dir: 'up', count: 3 }); Checklist.progress(s, { type: 'done', id: 'a' }); return s; }),
             { recs: { a: { ticked: 1, open: true } }, showing: 'a' }, 'the state passed in is never changed');
         assert.deepStrictEqual(await page.evaluate(() => { const r = { ticked: 1, open: true }; Checklist.swipe(r, 'up', 3); return r; }), { ticked: 1, open: true }, 'the record passed in is never changed');

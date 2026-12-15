@@ -2710,11 +2710,11 @@
 		return st && st.recs[id];
 	}
 
-	function openPlayDeck($list)
+	function openPlayDeck($list, index)
 	{
 		if (playDeck || ! $list.find('.card').length)
 			return;
-		playDeck = { list: $list[0], cards: $list.find('.card').toArray(), index: 0, celebrating: false, landTimer: 0, inerted: [] };
+		playDeck = { list: $list[0], cards: $list.find('.card').toArray(), index: index || 0, celebrating: false, landTimer: 0, inerted: [] };
 		var $layer = $('<div class=play-deck-layer role=dialog aria-modal=true aria-label="Play deck" tabindex=-1>' +
 			'<div class=pd-stage><div class=pd-rail></div></div>' +
 			'<button type=button class=pd-exit>EXIT</button>' +
@@ -2993,6 +2993,19 @@
 		openPlayDeck($(this).closest('.list'));
 		return false;
 	});
+
+	// Opening the app: back into the Play deck on the Step card it was closed on,
+	// as Checklist.resume decides; otherwise the board as usual.
+	function resumePlayDeck()
+	{
+		var $wip = $('.wrap .board .wip-list'), key = 'checklist.' + NB.board.id;
+		var cards = $wip.find('.card').toArray();
+		var r = Checklist.resume(NB.storage.getJson(key), cards.map(function(c){ return cardMeta($(c)).checklistId; }));
+		if (r.state)
+			NB.storage.setJson(key, r.state);
+		if (r.id !== null)
+			openPlayDeck($wip, cards.findIndex(function(c){ return cardMeta($(c)).checklistId == r.id; }));
+	}
 
 
 	/*
@@ -3701,6 +3714,7 @@
 	}
 
 	showBoard(true);
+	resumePlayDeck();
 
 	//
 	setInterval(adjustListScroller, 100);
