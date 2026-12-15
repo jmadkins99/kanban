@@ -1442,6 +1442,7 @@ button {
    "Every [N] [days / weeks / months] starting [date]", and the Due line
    under a Critical Card's: "Due [date]", empty or tomorrow on. */
 .board .card .card-schedule,
+.board .card .card-checklist,
 .board .card .card-due {
 	display: none;
 }
@@ -1481,6 +1482,57 @@ button {
 .board .card .card-schedule input:focus,
 .board .card .card-schedule select:focus,
 .board .card .card-due input:focus {
+	outline: 1px solid var(--accent-hi);
+}
+
+/* "Add checklist" under the Schedule line, and its box of one Step per line,
+   which grows with its lines. */
+.board .card.in-editor.sched-on .card-checklist {
+	order: 3;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font-size: 16px;
+	color: #a0a0bc;
+}
+
+.board .card .card-checklist label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	cursor: pointer;
+}
+
+.board .card .card-checklist input[type=checkbox] {
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	accent-color: var(--accent-hi);
+}
+
+.board .card .checklist-text {
+	display: none;
+	width: 100%;
+	min-height: 52px;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 12px;
+	border: 1px solid var(--accent-muted);
+	border-radius: 8px;
+	background: #1c1c30;
+	color: #e6e6f2;
+	font-size: 16px;
+	line-height: 1.4;
+	resize: none;
+	overflow: hidden;
+}
+
+.board .card.in-editor.check-on .checklist-text {
+	display: block;
+}
+
+.board .card .checklist-text:focus {
 	outline: 1px solid var(--accent-hi);
 }
 

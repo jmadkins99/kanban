@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=26"></script>
+  <script src="js/accentColor.js?v=27"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=26">
+  <link rel="stylesheet" href="css/kanban.css?v=27">
 
 </head>
 <body>
@@ -182,6 +182,8 @@
 			<div class=card-schedule>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many">
 				<select class=sched-unit aria-label="Days, weeks or months"><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
 				starting <input type=date class=sched-start aria-label="Starting"></div>
+			<div class=card-checklist><label><input type=checkbox class=checklist-on> Add checklist</label>
+				<textarea class=checklist-text rows=1 spellcheck=false aria-label="Checklist, one Step per line"></textarea></div>
 			<div class=card-due>Due <input type=date class=due-date aria-label="Due date"></div>
 			<span class=wip-timer></span>
 			<button type=button class=card-del aria-label="Delete Card">&times;</button>
@@ -232,13 +234,14 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=26"></script>
+<script src="extras/jquery-3.6.0.min.js?v=27"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=26"></script>
-<script src="js/schedule.js?v=26"></script>
-<script src="js/due.js?v=26"></script>
-<script src="js/group.js?v=26"></script>
-<script src="js/playdeck.js?v=26"></script>
+<script src="js/priority.js?v=27"></script>
+<script src="js/schedule.js?v=27"></script>
+<script src="js/due.js?v=27"></script>
+<script src="js/checklist.js?v=27"></script>
+<script src="js/group.js?v=27"></script>
+<script src="js/playdeck.js?v=27"></script>
 
 <script type="text/javascript">
 
@@ -1440,6 +1443,15 @@
 		if (d.to) { (d.to == 'todo' ? todoList() : backlogList()).find('.cards').append($card); cardArrived($card); }
 	}
 
+	// Applies a Checklist module decision to a Card: its Steps and their id
+	// (null deletes both). Call before saving.
+	function applyChecklist($card, c)
+	{
+		var m = cardMeta($card);
+		if (c.steps) { m.checklist = c.steps; m.checklistId = c.id; }
+		else { delete m.checklist; delete m.checklistId; }
+	}
+
 	// Puts a Card at the end of another List as a fresh Arrival. What the move
 	// does to its Due date and Critical timer is the Due date module's
 	// (Due.moved). Call before saving.
@@ -2405,6 +2417,7 @@
 
 		if ($card.hasClass('card'))
 		{
+			showChecklistLine($card, Priority.of(cardMeta($card)));
 			showScheduleLine($card, Priority.of(cardMeta($card)));
 			showDueLine($card, Priority.of(cardMeta($card)));
 			openCardEditor($card);
@@ -2527,6 +2540,30 @@
 		$card.toggleClass('sched-on', on);
 	}
 
+	// The Card editor's "Add checklist", shown with the Schedule line while
+	// Recurring is picked: ticked, with its box of one Step per line, if the
+	// Card has a Checklist. Call just before showScheduleLine, which sets sched-on.
+	function showChecklistLine($card, p)
+	{
+		var on = Priority.isRecurring({ priority: p });
+		var $line = $card.find('.card-checklist');
+		if (! on && $line[0].contains(document.activeElement))
+			$card.children('.edit').focus(); // before hiding it, so the focus isn't lost
+		if (on && ! $card.hasClass('sched-on'))
+		{
+			var steps = cardMeta($card).checklist || [];
+			$line.find('.checklist-on').prop('checked', steps.length > 0);
+			$line.find('.checklist-text').val(steps.join('\n'));
+			$card.toggleClass('check-on', steps.length > 0);
+		}
+	}
+
+	// A fresh id for a Checklist that was just made or changed.
+	function newChecklistId()
+	{
+		return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+	}
+
 	// The Card editor's Due line, "Due [date]", shown while the picked Priority
 	// is Critical. Empty, or the Card's Due date if it's Critical already; the
 	// earliest day it takes is tomorrow.
@@ -2559,10 +2596,11 @@
 
 		var sched_on = $item.hasClass('sched-on');
 		var due_on = $item.hasClass('due-on');
+		var check_on = $item.hasClass('check-on');
 		var in_editor = inCardEditor($item);
 		if (in_editor)
 			closeCardEditor($item);
-		$item.removeClass('editing sched-on due-on');
+		$item.removeClass('editing sched-on due-on check-on');
 
 		//
 		var $text = $item.find('.text');
@@ -2595,13 +2633,21 @@
 			on:       picked_on || Schedule.today()
 		});
 
+		// and a Recurring Card's Checklist, as the Checklist module decides
+		var check = $item.hasClass('card') && Checklist.edited(cardMeta($item), {
+			priority: prio_now || Priority.of(cardMeta($item)),
+			on:       check_on,
+			text:     $item.find('.checklist-text').val(),
+			newId:    newChecklistId()
+		});
+
 		if (via_xclick && brand_new && !text_now.length)
 		{
 			$item.closest('.card, .list, .board').remove();
 			return;
 		}
 
-		if (text_now != text_was || brand_new || prio_changed || due && due.changed)
+		if (text_now != text_was || brand_new || prio_changed || due && due.changed || check && check.changed)
 		{
 			setText( $text, text_now );
 
@@ -2610,6 +2656,9 @@
 
 			if (due)
 				applyDue($item, due);
+
+			if (check && check.changed)
+				applyChecklist($item, check);
 
 			updatePageTitle();
 			saveBoard();
@@ -3172,9 +3221,20 @@
 	});
 
 	// The Schedule and Due lines' words keep the focus where it is, like the Priority buttons.
-	$('.wrap').on('mousedown', '.board .card-schedule, .board .card-due', function(ev){
+	$('.wrap').on('mousedown', '.board .card-schedule, .board .card-checklist, .board .card-due', function(ev){
 		if (! $(ev.target).is(':input'))
 			ev.preventDefault();
+	});
+
+	// "Add checklist" opens its box, ready to type in.
+	$('.wrap').on('change', '.board .card .checklist-on', function(){
+		var $card = $(this).closest('.card');
+		var on = this.checked;
+		$card.toggleClass('check-on', on);
+		if (on)
+			$card.find('.checklist-text').trigger('input').focus();
+		else
+			$card.children('.edit').focus();
 	});
 
 	// The day a Due date was picked, which the save checks it against
@@ -3184,7 +3244,7 @@
 	});
 
 	//
-	$('.wrap').on('input propertychange', '.board .card .edit', function(){
+	$('.wrap').on('input propertychange', '.board .card .edit, .board .card .checklist-text', function(){
 
 		var delta = $(this).outerHeight() - $(this).height();
 
@@ -3265,6 +3325,7 @@
 		$card.data('prioEdit', p);
 		$(this).attr('aria-checked', 'true').siblings().attr('aria-checked', 'false');
 		showPriority($card, p);
+		showChecklistLine($card, p);
 		showScheduleLine($card, p);
 		showDueLine($card, p);
 		return false;
@@ -3687,11 +3748,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=26"></script>
-<script src="js/celebrate.js?v=26"></script>
-<script src="js/ranks.js?v=26"></script>
-<script src="js/levelup.js?v=26"></script>
-<script src="js/xp.js?v=26"></script>
-<script src="js/sync.js?v=26"></script>
+<script src="js/cardmenu.js?v=27"></script>
+<script src="js/celebrate.js?v=27"></script>
+<script src="js/ranks.js?v=27"></script>
+<script src="js/levelup.js?v=27"></script>
+<script src="js/xp.js?v=27"></script>
+<script src="js/sync.js?v=27"></script>
 
 </html>
