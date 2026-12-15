@@ -2699,7 +2699,7 @@
 	var PD_GAP = 14;            // px between neighbouring Cards on the rail, as --deck-gap in gym-tracker
 	var pdRailFrame = 0;
 	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted } while open
-	var playDeckHistory = false; // an entry it pushed
+	var playDeckHistory = false; // it owns the current history entry: one it pushed, or the one a resumed open took over
 	var playDeckPops = 0;        // popstates of entries it took back itself
 
 	// Checklist progress is kept on this device, in localStorage under the board's
@@ -2722,9 +2722,9 @@
 		return st && st.recs[id];
 	}
 
-	// With `resumed`, the page was reloaded with the deck open: its history entry
-	// (and state) survived the reload, so the deck takes that entry over instead of
-	// pushing another on top of it.
+	// With `resumed`, the deck is reopening from saved Checklist progress. If the
+	// current history entry is still the deck's (a reload with the deck open), it
+	// takes that entry over; otherwise (a fresh tab) it pushes one as usual.
 	function openPlayDeck($list, index, resumed)
 	{
 		if (playDeck || ! $list.find('.card').length)
