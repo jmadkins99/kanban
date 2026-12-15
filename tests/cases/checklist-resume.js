@@ -40,7 +40,6 @@ const LISTS = [
     const side = (dir) => drag(dir * Math.round(page.viewport().width * 0.4), 0);
     const up = () => drag(0, -120);
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('nullboard.checklist.187')));
-    const deckOpen = () => page.evaluate(() => !! $('.play-deck-layer:visible').length);
     const where = () => page.evaluate(() => {
         if (! $('.play-deck-layer:visible').length) return 'board';
         const $s = $('.pd-active');
