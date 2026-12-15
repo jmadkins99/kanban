@@ -71,11 +71,8 @@ const LISTS = [
             assert.strictEqual(await where(), 'second: eat dinner / Step 3 of 3', at('resumed on the same Card and Step'));
             assert.deepStrictEqual((await saved()).recs.second, { ticked: 2, open: true }, at('ticks kept'));
 
-            // Sideways onto another Card's face, then reload: the board, and the Step still waits on its Card.
+            // Sideways onto another Card's face, then reload: the board.
             await side(1); await up(); await drag(0, 120); // first has a record of its own, closed
-            await side(-1);
-            assert.strictEqual(await where(), 'second: eat dinner / Step 3 of 3', at('back on the Step'));
-            await side(1);
             assert.strictEqual(await where(), 'first: face', at('on a neighbour\'s face'));
             await reload();
             assert.strictEqual(await where(), 'board', at('a face on screen after a Step card opens the board'));

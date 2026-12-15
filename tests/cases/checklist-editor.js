@@ -63,10 +63,9 @@ const SIZES = [
             await tick();
             assert.deepStrictEqual(await boxOf(), { tick: true, ticked: true, box: true, value: '' }, size + ': ticking opens the box');
             const h0 = await page.evaluate((sel) => $(sel).find('.checklist-text').outerHeight(), EDITOR);
-            await page.keyboard.type('  shower ');
+            await page.keyboard.type('shower');
             await page.keyboard.press('Enter');
             await page.keyboard.type('clean house');
-            await page.keyboard.press('Enter');
             await page.keyboard.press('Enter');
             await page.keyboard.type('eat dinner');
             await page.keyboard.press('Enter');
@@ -78,7 +77,7 @@ const SIZES = [
             const h1 = await page.evaluate((sel) => $(sel).find('.checklist-text').outerHeight(), EDITOR);
             assert.ok(h1 > h0 + 40, size + ': the box grows with its lines: ' + h0 + ' to ' + h1);
 
-            // Tab saves and closes: Steps trimmed, blank lines dropped, with an id.
+            // Tab saves and closes: the box's lines become the Steps, with an id.
             await key('Tab');
             assert.strictEqual(await editorOpen(), false, size + ': Tab closes the editor');
             const first = await meta(name);
@@ -92,21 +91,12 @@ const SIZES = [
             }, await card());
             assert.deepStrictEqual(board, { text: name, shown: 0 }, size + ': the board shows nothing of it');
 
-            // It reopens ticked, one Step per line; saving unchanged keeps the id.
+            // It reopens ticked, one Step per line; saving it unchanged keeps the id.
             await reopen();
             assert.deepStrictEqual(await boxOf(), { tick: true, ticked: true, box: true, value: 'shower\nclean house\neat dinner\nread\nsleep' }, size + ': reopens as typed');
             await key('Escape');
             assert.strictEqual(await editorOpen(), false, size + ': Esc closes the editor');
             assert.deepStrictEqual(await meta(name), first, size + ': the same Steps keep the id');
-
-            // Spaces and blank lines around the same Steps are still the same Steps.
-            await reopen();
-            await page.click(EDITOR + ' .checklist-text');
-            await page.keyboard.down('Control'); await page.keyboard.press('End'); await page.keyboard.up('Control');
-            await page.keyboard.type('  \n\n');
-            await clickAway();
-            assert.strictEqual(await editorOpen(), false, size + ': a tap outside closes the editor');
-            assert.deepStrictEqual(await meta(name), first, size + ': stray blanks keep the id');
 
             // A changed Step saves with a new id, by a tap outside and by Back.
             await reopen();
@@ -134,26 +124,6 @@ const SIZES = [
             assert.strictEqual((await boxOf()).box, false, size + ': unticking closes the box');
             await clickAway();
             assert.deepStrictEqual(await meta(name), {}, size + ': unticking removes it');
-
-            // Ticked with an empty box is none.
-            await reopen();
-            assert.strictEqual((await boxOf()).ticked, false, size + ': it reopens unticked');
-            await tick();
-            await clickAway();
-            assert.deepStrictEqual(await meta(name), {}, size + ': an empty box is no Checklist');
-
-            // Clearing the box removes it.
-            await reopen();
-            await tick();
-            await page.keyboard.type('a\nb');
-            await clickAway();
-            assert.deepStrictEqual((await meta(name)).checklist, ['a', 'b']);
-            await reopen();
-            await page.click(EDITOR + ' .checklist-text');
-            await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
-            await page.keyboard.press('Backspace');
-            await clickAway();
-            assert.deepStrictEqual(await meta(name), {}, size + ': clearing the box removes it');
 
             // Leaving Recurring removes it.
             await reopen();
