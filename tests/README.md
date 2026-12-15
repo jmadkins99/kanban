@@ -1,6 +1,6 @@
 # Running kanban's tests
 
-Run everything from this folder (`cd tests`). `npm ci` runs by itself when `node_modules` is missing or lacks a package that `package.json` names. CI is the gate: its required `test` job joins lint, the E2E cases in 4 shards, sync in 3 shards and the runner self-test.
+Run everything from this folder (`cd tests`). `npm ci` runs by itself when `node_modules` is missing or lacks a package that `package.json` names. CI is the gate: its required check, `kit / test`, joins the E2E cases in 4 shards (web-test-kit's shared workflow) with the app's extra jobs: lint, sync in 3 shards and the runner self-test.
 
 A run can take minutes, and a slow one is not stuck. Wait for it to finish, in the foreground or in one blocking wait, instead of stopping it. Rough times on CI: lint about 15 seconds, a case shard under a minute, `check-runner.sh` about 2 minutes, `sync.sh` about 3.5 minutes (a CI sync shard about 1.5) and `all.sh` about 3 minutes. Locally they take longer, plus any wait for the machine-wide lock while another run holds it.
 
@@ -41,7 +41,7 @@ Only one suite runs at a time on this machine. `run.sh`, `sync.sh` and `all.sh` 
 - ESLint on `index.html`, `js/` and `tests/`: a name that nothing defines (for example a caller of a deleted function) and, in `tests/`, an unused import or variable.
 - The kit's `cache-bust.sh`: every local `?v=` in `index.html` is the same N, and a change under `js/`, `css/` or `extras/` raises it above `origin/main`'s. The kit's CI runs its self-test.
 - A check that the Firebase SDK version `js/sync.js` loads is the version `package.json` pins (see below).
-- shellcheck at warning severity on every `*.sh` under `tests/`, subfolders included (not `node_modules`). Locally, if `shellcheck` is not on the PATH, the kit's check prints `shellcheck: not installed here, skipping` and still passes, so install shellcheck to get the same check as CI. CI has a step that only asserts shellcheck is installed (`shellcheck --version`), and `lint.sh` does the one scan, so a missing shellcheck fails CI.
+- shellcheck at warning severity on every `*.sh` under `tests/`, subfolders included (not `node_modules`). Locally, if `shellcheck` is not on the PATH, the kit's check prints `shellcheck: not installed here, skipping` and still passes, so install shellcheck to get the same check as CI. CI's lint job first runs `shellcheck --version`, and `lint.sh` does the one scan, so a missing shellcheck fails CI.
 
 ## Cloud sync: `sync.sh`
 
@@ -67,7 +67,7 @@ The sync pages load the Firebase SDK from Google's CDN. To keep a slow CDN from 
 
 ## `all.sh`: the whole suite
 
-`bash all.sh` runs everything locally in one go. CI does not run it: it runs lint, the cases in 4 shards, sync and the runner self-test as separate jobs (see `.github/workflows/tests.yml`). It runs lint first, then the parallel cases and sync at the same time (sync takes one of the `TEST_JOBS` slots), then the serial cases. With `TEST_JOBS=1` sync runs first and then the cases, one after the other. Its last line is the verdict, `PASS  all` or `FAIL  <suites>`, such as `FAIL  run: a.js sync`. It takes about 3 minutes, so run it only when Josh asks or when a change reaches every case. The header comment of `all.sh` has the details.
+`bash all.sh` runs everything locally in one go. CI does not run it: it calls the kit's shared workflow (the cases in 4 shards, gate `kit / test`) with lint, sync in 3 shards and the runner self-test as extra jobs (see `.github/workflows/tests.yml`). The kit's own `?v=` job is off there, since lint already runs it with this app's folders. It runs lint first, then the parallel cases and sync at the same time (sync takes one of the `TEST_JOBS` slots), then the serial cases. With `TEST_JOBS=1` sync runs first and then the cases, one after the other. Its last line is the verdict, `PASS  all` or `FAIL  <suites>`, such as `FAIL  run: a.js sync`. It takes about 3 minutes, so run it only when Josh asks or when a change reaches every case. The header comment of `all.sh` has the details.
 
 ## `emulators.sh`: sign-in by hand
 
