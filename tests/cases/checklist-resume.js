@@ -35,6 +35,7 @@ const LISTS = [
         for (let i = 1; i <= 6; i++) { await page.mouse.move(x + dx * i / 6, y + dy * i / 6); await sleep(20); }
         await page.mouse.up();
         await sleep(550);
+        await page.waitForFunction(() => !$('.pd-stepping').length); // the Step's motion has played out
     };
     const side = (dir) => drag(dir * Math.round(page.viewport().width * 0.4), 0);
     const up = () => drag(0, -120);
@@ -70,6 +71,17 @@ const LISTS = [
             await reload();
             assert.strictEqual(await where(), 'second: eat dinner / Step 3 of 3', at('resumed on the same Card and Step'));
             assert.deepStrictEqual((await saved()).recs.second, { ticked: 2, open: true }, at('ticks kept'));
+
+            // Sideways onto another Card's face, then reload: the board, and the Step still waits on its Card.
+            await side(1); await up(); await drag(0, 120); // first has a record of its own, closed
+            await side(-1);
+            assert.strictEqual(await where(), 'second: eat dinner / Step 3 of 3', at('back on the Step'));
+            await side(1);
+            assert.strictEqual(await where(), 'first: face', at('on a neighbour\'s face'));
+            await reload();
+            assert.strictEqual(await where(), 'board', at('a face on screen after a Step card opens the board'));
+            await openDeck('second');
+            assert.strictEqual(await where(), 'second: eat dinner / Step 3 of 3', at('the Step is still there'));
 
             // Down to the face, then reload: the board.
             await drag(0, 120); await drag(0, 120); await drag(0, 120);
