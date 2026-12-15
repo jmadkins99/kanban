@@ -34,8 +34,8 @@ WIP and Done.
 _Avoid_: Column, lane
 
 **Card editor**:
-The big window where a Card is named, given a Priority (and a Schedule,
-when Recurring) or deleted, on any screen; Cards never edit in place.
+The big window where a Card is named, given a Priority (and a Schedule
+and maybe a Checklist, when Recurring) or deleted, on any screen; Cards never edit in place.
 Enter, Tab (wherever the focus is in it), Esc, a click or tap outside it, or
 Back saves and closes it.
 _Avoid_: Popup, modal, dialog
@@ -46,8 +46,16 @@ order, swiped through so its work is taken one piece at a time. Swiping
 sideways moves between Cards, swiping up offers to move the Card to Done, and
 swiping down offers to close the deck. It opens from the play button beside
 the WIP List's title, starting on the List's top Card, and closes by itself
-when WIP empties.
+when WIP empties. On a Card with a Checklist, swiping up opens its Step card
+instead, and the Card has no DONE.
 _Avoid_: Focus, play mode, swipe view
+
+**Step card**:
+The Play deck's view of one Step of a Card's Checklist, which takes the
+Card's place on screen. Swiping up ticks the Step and shows the next;
+swiping down goes back a Step, unticking it, or from the first Step back to
+the Card.
+_Avoid_: Checklist view, checklist page
 
 **Arrival**:
 The moment a Card entered the List it's in now. It decides the Card's place
@@ -82,6 +90,17 @@ Backlog early or stops being Critical.
 A Recurring Card that wasn't in Done by the end of its Due date. It's still
 Recurring; Late is its state, not a Priority anyone picks.
 _Avoid_: Critical Late, overdue
+
+**Checklist**:
+The ordered Steps a Recurring Card may carry, taken one at a time in the
+Play deck. Only Recurring Cards have one; a Card that stops being Recurring
+loses it. The board never shows it, only the Card editor does.
+_Avoid_: Subtasks, todo list
+
+**Step**:
+One line of a Checklist. Ticking the last Step finishes the Card: it goes to
+Done.
+_Avoid_: Item, subtask, task
 
 **Critical**:
 The Priority of a Card that needs to get into WIP as soon as possible.
