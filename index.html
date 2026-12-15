@@ -2684,6 +2684,7 @@
 	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted } while open
 	var playDeckHistory = false; // an entry it pushed
 	var playDeckPops = 0;        // popstates of entries it took back itself
+	var pdSteps = {};           // Checklist id -> { ticked, open }: a Checklist Card's progress, in memory (Checklist.swipe)
 
 	function openPlayDeck($list)
 	{
@@ -2760,7 +2761,8 @@
 			$(this).find('.pd-prio').attr(badge.attrs).html(badge.icon);
 			$(this).find('.pd-name').text(getText($card.find('.text')));
 		});
-		$('.pd-count').text((playDeck.index + 1) + ' of ' + n);
+		pdFillSteps();
+		pdShowCount();
 		tickPlayDeck(Date.now());
 
 		cancelAnimationFrame(pdRailFrame);
@@ -2775,6 +2777,60 @@
 				$rail.css({ transition: '', transitionDuration: secs + 's', transform: '' });
 			});
 		});
+	}
+
+	// A Card's Checklist meta, or null for a Card without one.
+	function pdChecklistOf($card)
+	{
+		var m = cardMeta($card);
+		return m.checklist && m.checklist.length ? m : null;
+	}
+
+	// A Card with a Checklist gets its Step card in its slot, up over the face or waiting below it.
+	function pdFillSteps()
+	{
+		$('.pd-slot').each(function(){
+			var m = pdChecklistOf($(playDeck.cards[$(this).attr('data-i')]));
+			if (! m)
+				return;
+			$(this).append($('<div class=pd-stepcard>').append($('<div class=pd-steplabel>'), $('<div class=pd-step>')));
+			$(this).find('.pd-steplabel').text(getText($(playDeck.cards[$(this).attr('data-i')]).find('.text')));
+			pdShowStep($(this), m);
+		});
+	}
+
+	function pdShowStep($slot, m)
+	{
+		var rec = pdSteps[m.checklistId];
+		$slot.toggleClass('pd-step-open', !! (rec && rec.open));
+		$slot.find('.pd-step').text(m.checklist[rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0]);
+	}
+
+	// "Step N of M" on a Step card, "N of M" on a face.
+	function pdShowCount()
+	{
+		var $slot = $('.pd-slot.pd-active'), m = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		var n = playDeck.cards.length + (playDeck.celebrating ? 1 : 0);
+		$('.pd-count').text($slot.hasClass('pd-step-open') && m
+			? 'Step ' + (pdSteps[m.checklistId].ticked + 1) + ' of ' + m.checklist.length
+			: (playDeck.index + 1) + ' of ' + n);
+	}
+
+	// Up or down on a Checklist Card, as Checklist.swipe says; false for a Card without one.
+	function pdStepSwipe(dir)
+	{
+		var m = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		if (! m)
+			return false;
+		var r = Checklist.swipe(pdSteps[m.checklistId], dir, m.checklist.length);
+		if (r.view == 'exit')
+			return revealPlayDeckExit(), true;
+		if (r.view == 'finish')
+			return donePlayDeckCard(), true;
+		pdSteps[m.checklistId] = r.rec;
+		pdShowStep($('.pd-slot.pd-active'), m);
+		pdShowCount();
+		return true;
 	}
 
 	function movePlayDeck(delta, from)
@@ -2814,7 +2870,7 @@
 	 *	maps each result to what it does. Up and down only reveal DONE and EXIT.
 	 *	Only the first pointer drags, and a cancelled one springs back.
 	 */
-	var PD_ACTIONS = { next: function(from){ movePlayDeck(1, from); }, prev: function(from){ movePlayDeck(-1, from); }, exit: revealPlayDeckExit, done: revealPlayDeckDone };
+	var PD_ACTIONS = { next: function(from){ movePlayDeck(1, from); }, prev: function(from){ movePlayDeck(-1, from); }, exit: function(){ pdStepSwipe('down') || revealPlayDeckExit(); }, done: function(){ pdStepSwipe('up') || revealPlayDeckDone(); } };
 	var pdDrag = null, pdPaint = 0;
 
 	// One of DONE and EXIT shows at a time.
@@ -2834,11 +2890,15 @@
 		if (d.celebrating || ! $card.length || ! $to.length || ! $.contains(d.list, $card[0]))
 			return;
 		d.celebrating = true;
+		var steps = pdChecklistOf($card);
+		if (steps)
+			delete pdSteps[steps.checklistId];
+		var $shown = $('.pd-active').hasClass('pd-step-open') ? $('.pd-active .pd-stepcard') : $('.pd-active .pd-card');
 		pdCancelDrag();
 		hidePlayDeckReveals();
 		moveCardTo($card, $to);
 		applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
-		cardMoved($card, false, $('.pd-active .pd-card'));
+		cardMoved($card, false, $shown);
 		saveBoard();
 		d.cards.splice(d.index, 1);
 		d.landTimer = setTimeout(function(){

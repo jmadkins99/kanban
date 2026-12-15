@@ -16,6 +16,15 @@
  *   have ready, used only if the Checklist is new or changed
  *   → { steps, id, changed }. steps and id are null for no Checklist (not
  *   Recurring, unticked, or an empty box); changed: they differ from the Card's
+ * Checklist.swipe(rec, dir, count)  what an up or down swipe does in the Play
+ *   deck on a Checklist Card of count Steps. rec is its progress,
+ *   { ticked, open }: how many Steps are ticked and whether its Step card is
+ *   open (null for none yet); dir is 'up' or 'down'.
+ *   → { rec, view, step }, rec being the new progress (never the one passed in,
+ *   which is not changed) and step the Step shown, from 1. view is 'step' (the
+ *   Step card shows), 'face' (back on the Card's face), 'exit' (down on the
+ *   face: reveal EXIT, rec unchanged) or 'finish' (up on the last Step: the Card
+ *   goes to Done, rec null as its progress is gone)
  */
 (function () {
   function parse(text)
@@ -39,5 +48,26 @@
     return { steps: steps, id: picked.newId, changed: true };
   }
 
-  window.Checklist = { parse: parse, edited: edited };
+  function swipe(rec, dir, count)
+  {
+    var ticked = rec ? rec.ticked : 0;
+    var open = rec ? rec.open : false;
+    if (! open)
+    {
+      if (dir == 'down')
+        return { rec: rec && { ticked: ticked, open: false }, view: 'exit', step: ticked + 1 };
+      return { rec: { ticked: ticked, open: true }, view: 'step', step: ticked + 1 };
+    }
+    if (dir == 'up')
+    {
+      if (ticked + 1 >= count)
+        return { rec: null, view: 'finish', step: count };
+      return { rec: { ticked: ticked + 1, open: true }, view: 'step', step: ticked + 2 };
+    }
+    if (ticked > 0)
+      return { rec: { ticked: ticked - 1, open: true }, view: 'step', step: ticked };
+    return { rec: { ticked: 0, open: false }, view: 'face', step: 1 };
+  }
+
+  window.Checklist = { parse: parse, edited: edited, swipe: swipe };
 })();

@@ -1881,14 +1881,16 @@ button {
 }
 
 /* The celebration's badge sits at the foot of the Card, clear of the Priority icon and timer. */
-.pd-card .celebrate-badge {
+.pd-card .celebrate-badge,
+.pd-stepcard .celebrate-badge {
 	top: auto;
 	bottom: 18px;
 }
 
 /* gym-tracker's card. Its Name, timer and Priority icon scale with the window, as
    gym-tracker's deck text does; each clamp's floor is the phone's size. */
-.pd-card {
+.pd-card,
+.pd-stepcard {
 	--pd-icon: clamp(28px, min(5vw, 5vh), 56px);
 	flex: 1;
 	position: relative;
@@ -1907,7 +1909,8 @@ button {
 	touch-action: none; /* nothing scrolls in the Card, so every swipe on it reaches the deck */
 }
 
-.pd-name {
+.pd-name,
+.pd-step {
 	margin: auto 0;
 	max-width: 100%;
 	text-align: center;
@@ -1918,6 +1921,46 @@ button {
 	line-height: 1.1;
 	letter-spacing: -0.02em;
 	color: #e6e6f2;
+}
+
+/* The Step card: a full deck Card that slides up from below over the Card's
+   face while the face sinks back and fades. Transforms and opacity only. */
+.pd-stepcard {
+	position: absolute;
+	inset: 0;
+	transform: translateY(110%);
+	transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: transform;
+}
+
+.pd-slot .pd-card {
+	transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pd-step-open .pd-stepcard {
+	transform: translateY(0);
+	transition-duration: 420ms;
+}
+
+.pd-step-open .pd-card {
+	transform: translateY(-6%) scale(0.94);
+	opacity: 0;
+	transition-duration: 420ms;
+}
+
+.pd-steplabel {
+	position: absolute;
+	top: 22px;
+	left: 0;
+	right: 0;
+	padding: 0 22px;
+	text-align: center;
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	overflow-wrap: anywhere;
+	color: var(--accent-pale);
 }
 
 .pd-prio {
