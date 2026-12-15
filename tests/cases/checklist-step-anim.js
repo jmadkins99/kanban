@@ -47,7 +47,7 @@ const LISTS = [
             window.samples.push({ text: $s.find('.pd-steptext').text(), strike: scale($s.find('.pd-strike')[0]), tick: scale($s.find('.pd-tick')[0]),
                 dim: +getComputedStyle($s.find('.pd-steptext')[0]).opacity, strikeBg: getComputedStyle($s.find('.pd-strike')[0]).backgroundColor,
                 tickColor: getComputedStyle($s.find('.pd-tick')[0]).color, done: $('.wrap .board .list.done-list .card').length,
-                check: $s.find('.pd-tick svg circle').length + $s.find('.pd-tick svg path').length });
+                count: $('.pd-count').text(), check: $s.find('.pd-tick svg circle').length + $s.find('.pd-tick svg path').length });
             if (window.sampling) requestAnimationFrame(frame);
         })();
     });
@@ -62,7 +62,10 @@ const LISTS = [
         // Tick: line and check first, then the next Step rises in.
         await record();
         await up(false);
+        assert.strictEqual((await shown()).count, 'Step 1 of 5', 'right after the swipe the line still counts the Step on show');
         let s = await samples();
+        assert.ok(s.filter((f) => f.strike > 0.999).every((f) => f.count == 'Step 1 of 5'), 'the line holds Step 1 until it has left');
+        assert.deepStrictEqual(await shown(), { step: 'two', count: 'Step 2 of 5' }, 'once Step 2 has risen the line counts it');
         assert.ok(s.some((f) => f.text == 'one' && f.strike > 0.999 && f.tick > 0.9 && f.dim < 0.5), 'Step 1 struck, dimmed, with the check, before it leaves');
         const struckAt = s.findIndex((f) => f.text == 'one' && f.strike > 0.999), nextAt = s.findIndex((f) => f.text == 'two');
         assert.ok(struckAt >= 0 && nextAt > struckAt, 'the next Step shows only after the strike');
@@ -73,7 +76,11 @@ const LISTS = [
         // Untick reverses: Step 1 comes back still struck, then the line undraws.
         await record();
         await down(false);
+        assert.strictEqual((await shown()).count, 'Step 2 of 5', 'untick: right after the swipe the line still counts Step 2');
+        await sleep(100);
+        assert.strictEqual((await shown()).count, 'Step 2 of 5', 'untick: and while Step 2 is leaving');
         s = await samples();
+        assert.strictEqual((await shown()).count, 'Step 1 of 5', 'untick: Step 1 is counted once it shows');
         const backAt = s.findIndex((f) => f.text == 'one');
         assert.ok(backAt > 0 && s.some((f) => f.text == 'one' && f.strike > 0.999 && f.dim < 0.5), 'the Step before comes back struck');
         assert.ok(s.slice(backAt).some((f) => f.text == 'one' && f.strike > 0.05 && f.strike < 0.95) && s[s.length - 1].strike == 0, 'then its line undraws');
