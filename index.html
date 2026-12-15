@@ -2819,7 +2819,10 @@
 			var m = pdChecklistOf($(playDeck.cards[$(this).attr('data-i')]));
 			if (! m)
 				return;
-			$(this).append($('<div class=pd-stepcard>').append($('<div class=pd-steplabel>'), $('<div class=pd-step>')));
+			$(this).append($('<div class=pd-stepcard>').append($('<div class=pd-steplabel>'),
+				$('<div class=pd-step>').append($('<span class=pd-steptext>'), $('<i class=pd-strike>')),
+				$('<div class=pd-tick><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.75 stroke-linecap=round stroke-linejoin=round aria-hidden=true>' +
+					'<circle cx=12 cy=12 r=9.6 /><path d="M7.6 12.4l3 3 5.8-6.4" /></svg></div>')));
 			$(this).find('.pd-steplabel').text(getText($(playDeck.cards[$(this).attr('data-i')]).find('.text')));
 			pdShowStep($(this), m);
 		});
@@ -2829,7 +2832,7 @@
 	{
 		var rec = pdRecord(m.checklistId);
 		$slot.toggleClass('pd-step-open', !! (rec && rec.open));
-		$slot.find('.pd-step').text(m.checklist[rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0]);
+		$slot.find('.pd-steptext').text(m.checklist[rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0]);
 	}
 
 	// "Step N of M" on a Step card, "N of M" on a face.
@@ -2843,19 +2846,123 @@
 	}
 
 	// Up or down on a Checklist Card, as Checklist.swipe says; false for a Card without one.
+	// The progress and the "Step N of M" line change at once; the motion follows
+	// in order on the slot's queue, so quick swipes are each played and counted once.
 	function pdStepSwipe(dir)
 	{
 		var m = pdChecklistOf($(playDeck.cards[playDeck.index]));
 		if (! m)
 			return false;
+		if (playDeck.finishing)
+			return true;
+		var was = pdRecord(m.checklistId) || { ticked: 0, open: false };
 		var r = pdProgress({ type: 'swipe', id: m.checklistId, dir: dir, count: m.checklist.length });
 		if (r.view == 'exit')
 			return revealPlayDeckExit(), true;
+		var $slot = $('.pd-slot.pd-active');
 		if (r.view == 'finish')
-			return donePlayDeckCard(), true;
-		pdShowStep($('.pd-slot.pd-active'), m);
+		{
+			var d = playDeck;
+			d.finishing = true;
+			pdStepQueue($slot, function(){
+				return pdTick($slot, m, was.ticked, true).then(function(){
+					if (playDeck != d)
+						return;
+					d.finishing = false;
+					donePlayDeckCard();
+				});
+			});
+			return true;
+		}
+		$slot.toggleClass('pd-step-open', r.view == 'step');
 		pdShowCount();
+		pdStepQueue($slot, ! was.open ? function(){ return pdWait(420); }
+			: r.view == 'face' ? function(){ return pdWait(380); }
+			: r.step - 1 > was.ticked ? function(){ return pdTick($slot, m, was.ticked, false); }
+			: function(){ return pdUntick($slot, m, was.ticked); });
 		return true;
+	}
+
+	// Runs jobs (each returning a promise) one after another on a slot; the slot
+	// wears pd-stepping while any is waiting or playing.
+	function pdStepQueue($slot, job)
+	{
+		var q = $slot.data('pdQueue') || { n: 0, done: Promise.resolve() };
+		$slot.data('pdQueue', q).addClass('pd-stepping');
+		q.n++;
+		q.done = q.done.then(job).finally(function(){
+			if (! --q.n)
+				$slot.removeClass('pd-stepping');
+		});
+	}
+
+	function pdWait(ms)
+	{
+		return new Promise(function(done){ setTimeout(done, ms); });
+	}
+
+	function pdAnim(el, frames, ms, ease)
+	{
+		return el.animate(frames, { duration: ms, easing: ease || 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }).finished;
+	}
+
+	function pdStepParts($slot)
+	{
+		return { step: $slot.find('.pd-step')[0], text: $slot.find('.pd-steptext')[0], strike: $slot.find('.pd-strike')[0], tick: $slot.find('.pd-tick')[0] };
+	}
+
+	function pdStepClear(els)
+	{
+		els.forEach(function(el){
+			el.getAnimations().forEach(function(a){ a.cancel(); });
+		});
+	}
+
+	// A tick: the line draws through the Step as it dims and the check pops in
+	// below, then the Step slides up and out and the next rises in. On the last
+	// Step the motion stops at the check, which is where the celebration starts.
+	function pdTick($slot, m, from, last)
+	{
+		var p = pdStepParts($slot);
+		return Promise.all([
+			pdAnim(p.strike, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 260),
+			pdAnim(p.text, [{ opacity: 1 }, { opacity: 0.45 }], 260),
+			pdAnim(p.tick, [{ transform: 'scale(0)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 320)
+		]).then(function(){
+			return pdWait(140);
+		}).then(function(){
+			if (last)
+				return;
+			return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-60px)', opacity: 0 }], 200, 'ease-in').then(function(){
+				$(p.text).text(m.checklist[from + 1]);
+				pdStepClear([p.text, p.strike, p.tick]);
+				return pdAnim(p.step, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 300);
+			}).then(function(){
+				pdStepClear([p.step, p.text, p.strike, p.tick]);
+			});
+		});
+	}
+
+	// An untick, the tick reversed: the Step slides down and out, the one before
+	// rises in from above still struck, and its line and check undraw.
+	function pdUntick($slot, m, from)
+	{
+		var p = pdStepParts($slot);
+		return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], 200, 'ease-in').then(function(){
+			$(p.text).text(m.checklist[from - 1]);
+			pdAnim(p.strike, [{ transform: 'scaleX(1)' }], 1);
+			pdAnim(p.text, [{ opacity: 0.45 }], 1);
+			pdAnim(p.tick, [{ transform: 'scale(1)' }], 1);
+			return pdAnim(p.step, [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 280);
+		}).then(function(){
+			return Promise.all([
+				pdAnim(p.strike, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 240),
+				pdAnim(p.text, [{ opacity: 0.45 }, { opacity: 1 }], 240),
+				pdAnim(p.tick, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], 200)
+			]);
+		}).then(function(){
+			pdStepClear([p.step, p.text, p.strike, p.tick]);
+		});
 	}
 
 	function movePlayDeck(delta, from)
@@ -2895,7 +3002,7 @@
 	 *	maps each result to what it does. Up and down only reveal DONE and EXIT.
 	 *	Only the first pointer drags, and a cancelled one springs back.
 	 */
-	var PD_ACTIONS = { next: function(from){ movePlayDeck(1, from); }, prev: function(from){ movePlayDeck(-1, from); }, exit: function(){ pdStepSwipe('down') || revealPlayDeckExit(); }, done: function(){ pdStepSwipe('up') || revealPlayDeckDone(); } };
+	var PD_ACTIONS = { next: function(from){ playDeck.finishing || movePlayDeck(1, from); }, prev: function(from){ playDeck.finishing || movePlayDeck(-1, from); }, exit: function(){ pdStepSwipe('down') || revealPlayDeckExit(); }, done: function(){ pdStepSwipe('up') || revealPlayDeckDone(); } };
 	var pdDrag = null, pdPaint = 0;
 
 	// One of DONE and EXIT shows at a time.
