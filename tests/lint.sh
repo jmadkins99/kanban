@@ -11,7 +11,9 @@
 set -u
 cd "$(dirname "$0")" || exit 1
 
-[ -d node_modules ] || npm ci --no-audit --no-fund || exit 1
+# Reinstalls the kit when it is missing or not the pinned version (as run.sh does).
+# shellcheck source=ensure-kit.sh
+source ./ensure-kit.sh
 
 ESLINT=0; ( cd .. && tests/node_modules/.bin/eslint -c tests/eslint.config.js index.html js tests --ignore-pattern "tests/node_modules/" ) || ESLINT=1
 CACHE_BUST=0; bash node_modules/web-test-kit/cache-bust.sh || CACHE_BUST=1

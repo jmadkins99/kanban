@@ -2,7 +2,7 @@
 # Self-test for what kanban adds to web-test-kit's runner: all.sh (lint, then
 # sync alongside the cases under one machine-wide lock, serial cases after
 # sync, the failed-case verdict line, a TERM that stops everything), sync.sh's
-# use of the lock, a failed npm ci, and lib.js's openApp and board-shown
+# use of the lock, a failed npm install, and lib.js's openApp and board-shown
 # helper under the runner. The runner itself (lock, shards, filters, serial
 # cases, slot Chromes) is tested by the kit's own self-test. Runs in CI's
 # runner-selftest job, and by hand: `bash check-runner.sh`.
@@ -60,14 +60,14 @@ wait_for() { for _ in $(seq 1 75); do has "$1" "$2" && return 0; sleep 0.2; done
 wait_file() { for _ in $(seq 1 75); do [ -s "$1" ] && return 0; sleep 0.2; done; return 1; }
 write_lock() { mkdir -p "$LOCK"; printf 'repo=%s\npid=%s\nstarted=%s\n' "$1" "$2" "$3" > "$LOCK/info"; }   # write_lock <repo> <pid> <epoch>
 
-echo "a failed npm ci stops run.sh and all.sh before anything runs"
+echo "a failed npm install stops run.sh and all.sh before anything runs"
 # A bare copy of the scripts with no node_modules and an npm that fails.
 T="$WORK/npmfail"; mkdir -p "$T/tests/cases" "$T/bin"
-cp run.sh all.sh lint.sh sync.sh proc.sh package.json test-kit.config.sh "$T/tests/"
+cp ensure-kit.sh run.sh all.sh lint.sh sync.sh proc.sh package.json test-kit.config.sh "$T/tests/"
 echo "console.log('RAN');" > "$T/tests/cases/01-x.js"
 printf '#!/usr/bin/env bash\necho "npm $*" >> "%s/npm.calls"\nexit 1\n' "$T" > "$T/bin/npm"; chmod +x "$T/bin/npm"
 ( cd "$T/tests" && PATH="$T/bin:$PATH" TEST_LOCK_FILE="$LOCK" TEST_OUT_DIR="$T/out" bash run.sh > "$WORK/npm-run.out" 2>&1 ); CODE=$?
-{ [ "$CODE" != 0 ] && ! grep -q "Running" "$WORK/npm-run.out" && ! grep -q RAN "$WORK/npm-run.out"; } && ok "run.sh stops when npm ci fails" || fail "run.sh went on after npm ci failed (exit $CODE)"
+{ [ "$CODE" != 0 ] && ! grep -q "Running" "$WORK/npm-run.out" && ! grep -q RAN "$WORK/npm-run.out"; } && ok "run.sh stops when npm install fails" || fail "run.sh went on after npm install failed (exit $CODE)"
 ( cd "$T/tests" && PATH="$T/bin:$PATH" TEST_LOCK_FILE="$LOCK" TEST_OUT_DIR="$T/out" bash all.sh > "$WORK/npm-all.out" 2>&1 ); CODE=$?
 { [ "$CODE" != 0 ] && ! grep -q "Running" "$WORK/npm-all.out" && [ "$(tail -n 1 "$WORK/npm-all.out")" = "FAIL  npm ci" ]; } && ok "all.sh stops when npm ci fails" || fail "all.sh went on after npm ci failed (exit $CODE): $(cat "$WORK/npm-all.out")"
 

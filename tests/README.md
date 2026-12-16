@@ -1,6 +1,6 @@
 # Running kanban's tests
 
-Run everything from this folder (`cd tests`). `npm ci` runs by itself when `node_modules` is missing or lacks a package that `package.json` names. CI is the gate: its required check, `kit / test`, joins the E2E cases in 4 shards (web-test-kit's shared workflow) with the app's extra jobs: lint, sync in 3 shards and the runner self-test.
+Run everything from this folder (`cd tests`). `run.sh` and `lint.sh` run `npm install` by themselves when `node_modules` is missing or its web-test-kit is not the pinned version (`ensure-kit.sh`). CI is the gate: its required check, `kit / test`, joins the E2E cases in 4 shards (web-test-kit's shared workflow) with the app's extra jobs: lint, sync in 3 shards and the runner self-test.
 
 A run can take minutes, and a slow one is not stuck. Wait for it to finish, in the foreground or in one blocking wait, instead of stopping it. Rough times on CI: lint about 15 seconds, a case shard under a minute, `check-runner.sh` about 2 minutes, `sync.sh` about 3.5 minutes (a CI sync shard about 1.5) and `all.sh` about 3 minutes. Locally they take longer, plus any wait for the machine-wide lock while another run holds it.
 
@@ -8,7 +8,7 @@ A run can take minutes, and a slow one is not stuck. Wait for it to finish, in t
 
 **Where the runner comes from.** The runner (`run.sh`), the machine-wide test lock, the slot Chromes, the `?v=` cache-bust check and the shellcheck check come from [`web-test-kit`](https://github.com/jmadkins99/web-test-kit), pinned in `tests/package.json`. Never edit them under `node_modules`: fix them in the kit repo, tag a release and bump the pin here. `run.sh` here is a thin script that starts the kit's runner, and `test-kit.config.sh` holds kanban's settings (lock name, unnumbered cases, serial cases, the failed-cases last line, the lock hold and serial gate that `all.sh` uses, the `FLAKY-MARKER:` prefix, the no-match lock check and the folders the cache-bust check watches). The kit's README documents the config file. The kit's CI runs the runner's self-test, so this repo's CI runs only `check-runner.sh` (below), which covers what kanban adds. `lib.js` keeps the board helpers and builds its browser launch and server on the kit's.
 
-`bash run.sh <pattern> [<pattern> ...]` runs the cases in `cases/` whose name contains any of the patterns (`bash run.sh a b` runs what either matches); a pattern that matches nothing is an error. With no pattern it runs every case, so locally pass a pattern and run only the cases your change touches. The header comment of `run.sh` explains why running the cases in parallel is safe (one Chrome per slot, one browser context per case), so it is not repeated here. The last line of the output is the verdict: `PASS` or `FAIL  cases: a.js b.js`.
+`bash run.sh <pattern> [<pattern> ...]` runs the cases in `cases/` whose name contains any of the patterns (`bash run.sh a b` runs what either matches); a pattern that matches nothing is an error. With no pattern it runs every case, so locally pass a pattern and run only the cases your change touches. The kit's README explains why running the cases in parallel is safe (one Chrome per slot, one browser context per case). The last line of the output is the verdict: `PASS` or `FAIL  cases: a.js b.js`.
 
 Environment variables:
 
@@ -32,7 +32,7 @@ Only one suite runs at a time on this machine. `run.sh`, `sync.sh` and `all.sh` 
 
 ## `check-runner.sh`: the self-test of what kanban adds
 
-`bash check-runner.sh` runs `all.sh`, `sync.sh` and `lib.js` against the made-up cases in the `selftest-*` folders and checks the exit codes, the printed summary and the last-run files: `all.sh` holding the one lock across the cases and sync, serial cases starting after sync, its failed-cases verdict line and its TERM handling, `sync.sh` taking the lock unless `all.sh` holds it, a failed `npm ci`, `openApp` leaving no Chrome behind when it throws, and a board-shown reload being FLAKY. The runner's own behaviour (the lock, shards, filters, serial cases, slot Chromes) is tested by the kit's self-test, not here. It never touches the real `.last-run/` or the real lock. CI runs it as `runner-selftest`. Run it after changing `all.sh`, `sync.sh`, `proc.sh`, `test-kit.config.sh` or `openApp` and `boardShown` in `lib.js`.
+`bash check-runner.sh` runs `all.sh`, `sync.sh` and `lib.js` against the made-up cases in the `selftest-*` folders and checks the exit codes, the printed summary and the last-run files: `all.sh` holding the one lock across the cases and sync, serial cases starting after sync, its failed-cases verdict line and its TERM handling, `sync.sh` taking the lock unless `all.sh` holds it, a failed `npm install`, `openApp` leaving no Chrome behind when it throws, and a board-shown reload being FLAKY. The runner's own behaviour (the lock, shards, filters, serial cases, slot Chromes) is tested by the kit's self-test, not here. It never touches the real `.last-run/` or the real lock. CI runs it as `runner-selftest`. Run it after changing `all.sh`, `sync.sh`, `proc.sh`, `test-kit.config.sh` or `openApp` and `boardShown` in `lib.js`.
 
 ## `lint.sh`
 
