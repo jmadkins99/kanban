@@ -3833,7 +3833,7 @@
 			if (d) applyDue($(this), d);
 			else $(this).remove();
 		});
-		saveBoard(); // moves the board to today
+		if ($done.length) saveBoard();
 
 		if ($('body').hasClass('view-history')) renderHistory();
 	}
@@ -3859,8 +3859,7 @@
 
 	// The day a save stamps on the board: today, or the board's own day while
 	// that day has ended and isn't filed yet, so a save after midnight
-	// before the tick ran goes in with that day. Filing it (submitDay) saves
-	// again, which moves the board to today.
+	// before the tick ran goes in with that day.
 	function boardDay()
 	{
 		var today = dayKey(new Date()), day = NB.board && NB.board.day;

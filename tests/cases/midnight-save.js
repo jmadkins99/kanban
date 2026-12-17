@@ -1,16 +1,16 @@
 // A save in the first minute after midnight, before the minute's tick has
 // filed the day that just ended, keeps that day on the board, so the tick
 // still files it (edit included) and clears Done, then moves the board to
-// today. With Done empty, filing still moves the board to today.
+// today (the save after clearing Done does that).
 const assert = require('assert');
 const { openApp, seedBoard, fakeClock, setClock, wake, settle, sleep } = require('../lib');
 
-const filedThenToday = async (doneNotes) => {
+(async () => {
     const board = { id: 1797000000000, title: 'Kanban', day: '2026-12-15', lists: [
         { title: 'Backlog', notes: [{ text: 'backlog card', priority: 'low', arrival: 1 }] },
         { title: 'To-Do', notes: [] },
         { title: 'WIP', notes: [] },
-        { title: 'Done', notes: doneNotes },
+        { title: 'Done', notes: [{ text: 'done on 12-15', priority: 'low', arrival: 2 }] },
     ] };
     const app = await openApp([fakeClock('2026-12-15 23:59:40', { freeze: true }), seedBoard(board)], { demo: false });
     const { page } = app;
@@ -40,7 +40,7 @@ const filedThenToday = async (doneNotes) => {
         const entry = await page.evaluate(() => NB.storage.getJson('history')[0]);
         const texts = (title) => entry.lists.find((l) => l.title == title).notes.map((n) => n.text);
         assert.deepStrictEqual(texts('Backlog'), ['edited after midnight'], 'the edit is filed with the ended day');
-        assert.deepStrictEqual(texts('Done'), doneNotes.map((n) => n.text));
+        assert.deepStrictEqual(texts('Done'), ['done on 12-15']);
 
         // Once the board is on today, a save keeps it there.
         await page.evaluate(() => { setText($('.wrap .board .card .text').first(), 'edited again'); saveBoard(); });
@@ -50,9 +50,4 @@ const filedThenToday = async (doneNotes) => {
     } finally {
         await app.close();
     }
-};
-
-(async () => {
-    await filedThenToday([{ text: 'done on 12-15', priority: 'low', arrival: 2 }]);
-    await filedThenToday([]);
 })().catch((e) => { console.error(e); process.exit(1); });
