@@ -1692,7 +1692,7 @@
 			});
 		});
 
-		board.day = dayKey(new Date()); // the day it last changed, which auto-submit files it under
+		board.day = saveDay(); // the day it last changed, which auto-submit files it under
 		NB.storage.saveBoard(board);
 		NB.board = board;
 
@@ -3850,6 +3850,19 @@
 
 		if (! loadHistory().some(function(e){ return e.day == day; }))
 			submitDay(day);
+	}
+
+	// The day a save stamps: today, unless the board's day has ended and isn't
+	// filed yet. A save just after midnight, before the tick ran, would
+	// otherwise hide that day from rollDay, so it was never filed and Done
+	// never cleared. The tick files it, edit included, and its own save moves
+	// the board to today.
+	function saveDay()
+	{
+		var today = dayKey(new Date()), day = NB.board && NB.board.day;
+		if (day && day < today && ! loadHistory().some(function(e){ return e.day == day; }))
+			return day;
+		return today;
 	}
 
 	//
