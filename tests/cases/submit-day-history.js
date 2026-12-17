@@ -1,4 +1,4 @@
-// The day submits itself: every save stamps the board with today, and once
+// The day submits itself: every save stamps the board with today (or the ended day, until it is filed), and once
 // that day has ended (the tab open at midnight, or the next time it opens)
 // the whole board is snapshotted into History under that day. No button, no
 // prompt, no jump to History. History pages by week, and delete removes a day.
