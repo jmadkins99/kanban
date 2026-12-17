@@ -16,7 +16,8 @@ It's Nullboard with a few changes:
 - **Auto-submit**: at midnight the day submits itself, saving a snapshot of
   the whole board to **History**, which shows past days one week at a time.
   If the tab isn't open then, it happens the next time it opens, filed under
-  the last day the board changed. There's no button and no prompt. Entries can be deleted. History is in
+  the last day the board changed; an edit made after midnight but before
+  the day is filed goes in with it. There's no button and no prompt. Entries can be deleted. History is in
   the ≡ menu; the board's name there goes back to the board.
 - **WIP timer**: a list named "wip" (any case) shows a live timer on each
   card, counting from when that card entered it; it starts over if the card

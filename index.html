@@ -1692,7 +1692,7 @@
 			});
 		});
 
-		board.day = saveDay(); // the day it last changed, which auto-submit files it under
+		board.day = boardDay(); // the day auto-submit files it under
 		NB.storage.saveBoard(board);
 		NB.board = board;
 
@@ -3833,7 +3833,7 @@
 			if (d) applyDue($(this), d);
 			else $(this).remove();
 		});
-		if ($done.length) saveBoard();
+		saveBoard(); // moves the board to today
 
 		if ($('body').hasClass('view-history')) renderHistory();
 	}
@@ -3848,21 +3848,23 @@
 		if (! day || day >= dayKey(new Date()) || $('.wrap .board .editing').length)
 			return;
 
-		if (! loadHistory().some(function(e){ return e.day == day; }))
+		if (! isFiled(day))
 			submitDay(day);
 	}
 
-	// The day a save stamps: today, unless the board's day has ended and isn't
-	// filed yet. A save just after midnight, before the tick ran, would
-	// otherwise hide that day from rollDay, so it was never filed and Done
-	// never cleared. The tick files it, edit included, and its own save moves
-	// the board to today.
-	function saveDay()
+	function isFiled(day)
+	{
+		return loadHistory().some(function(e){ return e.day == day; });
+	}
+
+	// The day a save stamps on the board: today, or the board's own day while
+	// that day has ended and isn't filed yet, so a save after midnight
+	// before the tick ran goes in with that day. Filing it (submitDay) saves
+	// again, which moves the board to today.
+	function boardDay()
 	{
 		var today = dayKey(new Date()), day = NB.board && NB.board.day;
-		if (day && day < today && ! loadHistory().some(function(e){ return e.day == day; }))
-			return day;
-		return today;
+		return day && day < today && ! isFiled(day) ? day : today;
 	}
 
 	//

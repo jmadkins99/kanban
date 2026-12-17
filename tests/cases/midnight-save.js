@@ -1,18 +1,18 @@
 // A save in the first minute after midnight, before the minute's tick has
-// filed the day that just ended, must not stamp the board with the new day:
-// that hid the old day from auto-submit, so it was never filed and Done never
-// cleared. The board keeps the old day until it's filed, then moves on.
+// filed the day that just ended, keeps that day on the board, so the tick
+// still files it (edit included) and clears Done, then moves the board to
+// today. With Done empty, filing still moves the board to today.
 const assert = require('assert');
 const { openApp, seedBoard, fakeClock, setClock, wake, settle, sleep } = require('../lib');
 
-(async () => {
+const filedThenToday = async (doneNotes) => {
     const board = { id: 1797000000000, title: 'Kanban', day: '2026-12-15', lists: [
         { title: 'Backlog', notes: [{ text: 'backlog card', priority: 'low', arrival: 1 }] },
         { title: 'To-Do', notes: [] },
         { title: 'WIP', notes: [] },
-        { title: 'Done', notes: [{ text: 'done on 12-15', priority: 'low', arrival: 2 }] },
+        { title: 'Done', notes: doneNotes },
     ] };
-    const app = await openApp([fakeClock('2026-12-15 23:59:40'), seedBoard(board)], { demo: false });
+    const app = await openApp([fakeClock('2026-12-15 23:59:40', { freeze: true }), seedBoard(board)], { demo: false });
     const { page } = app;
     const state = () => page.evaluate(() => ({
         day: NB.board.day,
@@ -26,7 +26,7 @@ const { openApp, seedBoard, fakeClock, setClock, wake, settle, sleep } = require
         assert.deepStrictEqual((await state()).hist, [], 'nothing filed before midnight');
 
         // Midnight passes; an edit is saved before the tick runs.
-        await setClock(page, '2026-12-16 00:00:10');
+        await setClock(page, '2026-12-16 00:00:10', { freeze: true });
         await page.evaluate(() => { setText($('.wrap .board .card .text').first(), 'edited after midnight'); saveBoard(); });
         assert.strictEqual((await state()).day, '2026-12-15', 'the unfiled day is kept');
 
@@ -38,7 +38,9 @@ const { openApp, seedBoard, fakeClock, setClock, wake, settle, sleep } = require
         assert.deepStrictEqual(s.done, [], 'Done is cleared');
         assert.strictEqual(s.day, '2026-12-16', 'then the board moves to the new day');
         const entry = await page.evaluate(() => NB.storage.getJson('history')[0]);
-        assert.deepStrictEqual(entry.lists.find((l) => l.title == 'Done').notes.map((n) => n.text), ['done on 12-15']);
+        const texts = (title) => entry.lists.find((l) => l.title == title).notes.map((n) => n.text);
+        assert.deepStrictEqual(texts('Backlog'), ['edited after midnight'], 'the edit is filed with the ended day');
+        assert.deepStrictEqual(texts('Done'), doneNotes.map((n) => n.text));
 
         // Once the board is on today, a save keeps it there.
         await page.evaluate(() => { setText($('.wrap .board .card .text').first(), 'edited again'); saveBoard(); });
@@ -48,4 +50,9 @@ const { openApp, seedBoard, fakeClock, setClock, wake, settle, sleep } = require
     } finally {
         await app.close();
     }
+};
+
+(async () => {
+    await filedThenToday([{ text: 'done on 12-15', priority: 'low', arrival: 2 }]);
+    await filedThenToday([]);
 })().catch((e) => { console.error(e); process.exit(1); });
