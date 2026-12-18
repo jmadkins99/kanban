@@ -248,6 +248,7 @@
 				console.warn("[sync] board write refused: this device's board was stale, so it takes the cloud's");
 				stale = made != seen;
 				trace(function () { return 'refused: made=' + made + ' seen=' + seen + ' stale=' + stale; });
+				AutoTrace.log('refused', { made: made, seen: seen, stale: stale });
 			});
 		}
 
@@ -283,6 +284,8 @@
 				b.revision = NB.board.revision; // saved as the next revision, so Undo steps back
 				NB.storage.saveBoard(b);
 				openBoard(b.id);
+				AutoTrace.log('replaced', { day: b.day || null, done: b.lists.filter(function (l) { return isDoneTitle(l.title); })
+					.reduce(function (n, l) { return n + (l.notes || []).length; }, 0) });
 			}
 
 			made   = seen;

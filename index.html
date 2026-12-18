@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=27"></script>
+  <script src="js/accentColor.js?v=28"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=27">
+  <link rel="stylesheet" href="css/kanban.css?v=28">
 
 </head>
 <body>
@@ -94,6 +94,7 @@
 			<a href=# class=auto-backup>Auto-backup...</a>
 			<a href=# class=sync-in style='display:none'>Sign in to sync...</a>
 			<a href=# class=sync-out style='display:none'>Sign out of sync</a>
+			<a href=# class=view-trace>Auto-submit trace</a>
 
 			<div class="section ui-prefs break">
 				<a href=# class=title>UI preferences<u>...</u></a>
@@ -203,6 +204,12 @@
 		<div class=license>
 		</div>
 
+		<div class=auto-trace>
+			<h3>Auto-submit trace</h3>
+			<textarea readonly spellcheck=false aria-label="Auto-submit trace"></textarea>
+			<div class=save><a href=# class=copy>Copy</a> <a href=# class=close>Close</a></div>
+		</div>
+
 		<div class=backup-conf>
 			<a href=# class=close>&times;</a>
 
@@ -234,14 +241,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=27"></script>
+<script src="extras/jquery-3.6.0.min.js?v=28"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=27"></script>
-<script src="js/schedule.js?v=27"></script>
-<script src="js/due.js?v=27"></script>
-<script src="js/checklist.js?v=27"></script>
-<script src="js/group.js?v=27"></script>
-<script src="js/playdeck.js?v=27"></script>
+<script src="js/priority.js?v=28"></script>
+<script src="js/schedule.js?v=28"></script>
+<script src="js/due.js?v=28"></script>
+<script src="js/checklist.js?v=28"></script>
+<script src="js/group.js?v=28"></script>
+<script src="js/playdeck.js?v=28"></script>
+<script src="js/autotrace.js?v=28"></script>
 
 <script type="text/javascript">
 
@@ -3662,6 +3670,24 @@
 		return false;
 	});
 
+	// The Auto-submit trace (js/autotrace.js), newest last, to read and copy.
+	$('.config .view-trace').click(function(){
+		var $div = $('tt .auto-trace').clone();
+		$div.find('textarea').val(AutoTrace.format(AutoTrace.read()) || '(nothing traced yet)');
+		$div.find('.close').click(function(){ hideOverlay(); return false; });
+		$div.find('.copy').click(function(){
+			var $copy = $(this), text = $div.find('textarea').val();
+			var done = function(){ $copy.text('Copied'); };
+			if (navigator.clipboard)
+				navigator.clipboard.writeText(text).then(done, function(){ $div.find('textarea').select(); });
+			else
+				$div.find('textarea').select();
+			return false;
+		});
+		showOverlay($div);
+		return false;
+	});
+
 	$('.view-changes').click(function(){
 		if (! $('.logo').hasClass('updated'))
 			return;
@@ -3820,6 +3846,9 @@
 			return; // Done stays, so nothing is lost
 		}
 
+		var $done = $('.wrap .board .list.done-list .card'), moment = dueMoment();
+		AutoTrace.log('filed', { day: day, done: $done.length });
+
 		if (window.cloudSync) cloudSync.dayChanged(entry);
 
 		// Cards are saved as `notes`, Nullboard's name, so old boards, History days and export files load without a migration.
@@ -3827,13 +3856,17 @@
 
 		// After the snapshot, which keeps them: Recurring Cards go back to wait
 		// (Due.finished in js/due.js), the rest go.
-		var $done = $('.wrap .board .list.done-list .card'), moment = dueMoment();
 		$done.each(function(){
 			var d = Due.finished(cardMeta($(this)), dueWhere($(this)), moment, day);
+			AutoTrace.log(d ? 'to wait' : 'cleared', { text: getText($(this).find('.text')) });
 			if (d) applyDue($(this), d);
 			else $(this).remove();
 		});
-		if ($done.length) saveBoard();
+		if ($done.length)
+		{
+			saveBoard();
+			AutoTrace.log('saved', { day: NB.board.day });
+		}
 
 		if ($('body').hasClass('view-history')) renderHistory();
 	}
@@ -3960,6 +3993,9 @@
 			document.addEventListener('visibilitychange', function(){ if (! document.hidden) tick(); }); // waking from sleep
 		});
 	});
+	// iOS Safari can bring a page back from its back-forward cache, as it was.
+	window.addEventListener('pageshow', function(ev){ if (ev.persisted) AutoTrace.log('restored', { day: NB.board && NB.board.day }); });
+
 	$('.config .view-history').on('click', function(){ showView('history'); return false; });
 
 	$('.history .week-prev').on('click', function(){ viewWeek.setDate(viewWeek.getDate() - 7); renderHistory(); });
@@ -4007,11 +4043,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=27"></script>
-<script src="js/celebrate.js?v=27"></script>
-<script src="js/ranks.js?v=27"></script>
-<script src="js/levelup.js?v=27"></script>
-<script src="js/xp.js?v=27"></script>
-<script src="js/sync.js?v=27"></script>
+<script src="js/cardmenu.js?v=28"></script>
+<script src="js/celebrate.js?v=28"></script>
+<script src="js/ranks.js?v=28"></script>
+<script src="js/levelup.js?v=28"></script>
+<script src="js/xp.js?v=28"></script>
+<script src="js/sync.js?v=28"></script>
 
 </html>

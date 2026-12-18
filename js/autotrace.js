@@ -1,0 +1,71 @@
+/* The Auto-submit trace: the last few dozen things Auto-submit and sync did
+ * to the board, kept on this device so a day whose Done wasn't cleared
+ * leaves evidence (#192). The ≡ menu's "Auto-submit trace" shows it, to
+ * read and copy.
+ *
+ * It is stored in localStorage under 'nullboard.autoSubmitTrace' as a list
+ * of events, oldest first, each { at, ev, ...detail }: `at` the time as an
+ * ISO string (UTC), `ev` what happened. index.html and js/sync.js log:
+ *   filed       a day went into History    { day, done: Cards in Done }
+ *   cleared     a Done Card was removed    { text }
+ *   to wait     a Recurring Card in Done went back to wait  { text }
+ *   saved       the save after clearing Done  { day: the board's day }
+ *   refused     the cloud refused a board write  { made, seen, stale }
+ *   replaced    the cloud's board landed over this device's  { day, done }
+ *   restored    the page came back from the back-forward cache  { day }
+ *
+ * AutoTrace.add(list, event, max)  list with event appended, keeping only
+ *   the newest max events; list is not changed
+ * AutoTrace.format(list)  the list as text, one event per line:
+ *   "<at> <ev> <detail as JSON>", the JSON left out for an event without detail
+ * AutoTrace.log(ev, detail)  appends { at: now, ev, ...detail } to the stored
+ *   trace, keeping the newest AutoTrace.MAX. Never throws: a trace that
+ *   can't be read or saved is dropped, never in the way of Auto-submit.
+ * AutoTrace.read()  the stored list ([] for none or unreadable)
+ */
+(function () {
+
+	var KEY = 'nullboard.autoSubmitTrace';
+	var MAX = 60;
+
+	function add(list, event, max)
+	{
+		return list.concat([ event ]).slice(-max);
+	}
+
+	function format(list)
+	{
+		return list.map(function (e) {
+			var detail = {};
+			Object.keys(e).forEach(function (k) { if (k != 'at' && k != 'ev') detail[k] = e[k]; });
+			var json = Object.keys(detail).length ? ' ' + JSON.stringify(detail) : '';
+			return e.at + ' ' + e.ev + json;
+		}).join('\n');
+	}
+
+	function read()
+	{
+		try
+		{
+			var list = JSON.parse(localStorage.getItem(KEY));
+			return Array.isArray(list) ? list : [];
+		}
+		catch (e)
+		{
+			return [];
+		}
+	}
+
+	function log(ev, detail)
+	{
+		try
+		{
+			var event = Object.assign({ at: new Date().toISOString(), ev: ev }, detail);
+			localStorage.setItem(KEY, JSON.stringify(add(read(), event, MAX)));
+		}
+		catch (e) { /* the trace is evidence only, never in the way */ }
+	}
+
+	window.AutoTrace = { MAX: MAX, add: add, format: format, log: log, read: read };
+
+})();
