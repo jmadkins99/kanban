@@ -1981,20 +1981,8 @@ button {
 	position: relative;
 }
 
-/* The tick's line through the Step and the check below it, drawn in the day's
-   accent and shown by pdTick's animations. */
-.pd-strike {
-	position: absolute;
-	left: -4%;
-	right: -4%;
-	top: 52%;
-	height: 5px;
-	border-radius: 3px;
-	background: var(--accent-pale);
-	transform: scaleX(0);
-	transform-origin: left;
-}
-
+/* The tick's check below the Step, drawn in the day's accent and shown by
+   pdTick's animations. */
 .pd-tick {
 	position: absolute;
 	bottom: 40px;

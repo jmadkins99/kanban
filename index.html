@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=28"></script>
+  <script src="js/accentColor.js?v=29"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=28">
+  <link rel="stylesheet" href="css/kanban.css?v=29">
 
 </head>
 <body>
@@ -241,15 +241,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=28"></script>
+<script src="extras/jquery-3.6.0.min.js?v=29"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=28"></script>
-<script src="js/schedule.js?v=28"></script>
-<script src="js/due.js?v=28"></script>
-<script src="js/checklist.js?v=28"></script>
-<script src="js/group.js?v=28"></script>
-<script src="js/playdeck.js?v=28"></script>
-<script src="js/autotrace.js?v=28"></script>
+<script src="js/priority.js?v=29"></script>
+<script src="js/schedule.js?v=29"></script>
+<script src="js/due.js?v=29"></script>
+<script src="js/checklist.js?v=29"></script>
+<script src="js/group.js?v=29"></script>
+<script src="js/playdeck.js?v=29"></script>
+<script src="js/autotrace.js?v=29"></script>
 
 <script type="text/javascript">
 
@@ -2846,7 +2846,7 @@
 			if (! m)
 				return;
 			$(this).append($('<div class=pd-stepcard>').append($('<div class=pd-steplabel>'),
-				$('<div class=pd-step>').append($('<span class=pd-steptext>'), $('<i class=pd-strike>')),
+				$('<div class=pd-step>').append($('<span class=pd-steptext>')),
 				$('<div class=pd-tick><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.75 stroke-linecap=round stroke-linejoin=round aria-hidden=true>' +
 					'<circle cx=12 cy=12 r=9.6 /><path d="M7.6 12.4l3 3 5.8-6.4" /></svg></div>')));
 			$(this).find('.pd-steplabel').text(getText($(playDeck.cards[$(this).attr('data-i')]).find('.text')));
@@ -2949,7 +2949,7 @@
 
 	function pdStepParts($slot)
 	{
-		return { step: $slot.find('.pd-step')[0], text: $slot.find('.pd-steptext')[0], strike: $slot.find('.pd-strike')[0], tick: $slot.find('.pd-tick')[0] };
+		return { step: $slot.find('.pd-step')[0], text: $slot.find('.pd-steptext')[0], tick: $slot.find('.pd-tick')[0] };
 	}
 
 	function pdStepClear(els)
@@ -2959,14 +2959,12 @@
 		});
 	}
 
-	// A tick: the line draws through the Step as it dims and the check pops in
-	// below, then the Step slides up and out and the next rises in. On the last
+	// A tick: the Step dims and the check pops in below it, then the Step slides up and out and the next rises in. On the last
 	// Step the motion stops at the check, which is where the celebration starts.
 	function pdTick($slot, m, from, last, shown)
 	{
 		var p = pdStepParts($slot);
 		return Promise.all([
-			pdAnim(p.strike, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 260),
 			pdAnim(p.text, [{ opacity: 1 }, { opacity: 0.45 }], 260),
 			pdAnim(p.tick, [{ transform: 'scale(0)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 320)
 		]).then(function(){
@@ -2977,34 +2975,33 @@
 			return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-60px)', opacity: 0 }], 200, 'ease-in').then(function(){
 				$(p.text).text(m.checklist[from + 1]);
 				shown();
-				pdStepClear([p.text, p.strike, p.tick]);
+				pdStepClear([p.text, p.tick]);
 				return pdAnim(p.step, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 300);
 			}).then(function(){
-				pdStepClear([p.step, p.text, p.strike, p.tick]);
+				pdStepClear([p.step, p.text, p.tick]);
 			});
 		});
 	}
 
 	// An untick, the tick reversed: the Step slides down and out, the one before
-	// rises in from above still struck, and its line and check undraw.
+	// rises in from above still dimmed and checked, then brightens as its check
+	// shrinks away.
 	function pdUntick($slot, m, from, shown)
 	{
 		var p = pdStepParts($slot);
 		return pdAnim(p.step, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], 200, 'ease-in').then(function(){
 			$(p.text).text(m.checklist[from - 1]);
 			shown();
-			pdAnim(p.strike, [{ transform: 'scaleX(1)' }], 1);
 			pdAnim(p.text, [{ opacity: 0.45 }], 1);
 			pdAnim(p.tick, [{ transform: 'scale(1)' }], 1);
 			return pdAnim(p.step, [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 280);
 		}).then(function(){
 			return Promise.all([
-				pdAnim(p.strike, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 240),
 				pdAnim(p.text, [{ opacity: 0.45 }, { opacity: 1 }], 240),
 				pdAnim(p.tick, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], 200)
 			]);
 		}).then(function(){
-			pdStepClear([p.step, p.text, p.strike, p.tick]);
+			pdStepClear([p.step, p.text, p.tick]);
 		});
 	}
 
@@ -4044,11 +4041,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=28"></script>
-<script src="js/celebrate.js?v=28"></script>
-<script src="js/ranks.js?v=28"></script>
-<script src="js/levelup.js?v=28"></script>
-<script src="js/xp.js?v=28"></script>
-<script src="js/sync.js?v=28"></script>
+<script src="js/cardmenu.js?v=29"></script>
+<script src="js/celebrate.js?v=29"></script>
+<script src="js/ranks.js?v=29"></script>
+<script src="js/levelup.js?v=29"></script>
+<script src="js/xp.js?v=29"></script>
+<script src="js/sync.js?v=29"></script>
 
 </html>
