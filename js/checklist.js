@@ -12,7 +12,8 @@
  * Checklist.edited(card, picked)  what saving the Card editor, or the Play
  *   deck's Step list, does to the Checklist, where card is the Card's saved fields (never changed) and
  *   picked = { priority, on, text, newId }: the picked Priority, whether
- *   "Add checklist" is ticked, the box text, and an id for the caller to
+ *   "Add checklist" is ticked (always true from the Step list, which refuses
+ *   an empty box itself), the box text, and an id for the caller to
  *   have ready, used only if the Checklist is new or changed
  *   → { steps, id, changed }. steps and id are null for no Checklist (not
  *   Recurring, unticked, or an empty box); changed: they differ from the Card's

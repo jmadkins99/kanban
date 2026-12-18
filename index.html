@@ -3054,7 +3054,7 @@
 
 	$('body').on('pointerdown', '.pd-steplist', function(e){
 		var ev = e.originalEvent;
-		if (this != playDeck.stepList || $(this).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary) // a closing sheet is dead
+		if (this != playDeck.stepList || $(this).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary) // a closing sheet takes no gesture of its own
 			return;
 		this.setPointerCapture(ev.pointerId);
 		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, row: $(ev.target).closest('.pd-sl-step').index('.pd-sl-step') };
