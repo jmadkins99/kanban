@@ -349,16 +349,13 @@ scenario('same board saved on both', 2, async () => {
     const revisionBefore = await a.page.evaluate(() => NB.board.revision);
     await a.page.evaluate(() => firebase.firestore().disableNetwork());
     const saveSame = () => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on both'); saveBoard(); };
-    // A's batched push is sent, and queued while offline, when A's listener
-    // has the write as its own pending one. Waiting for that, not a fixed
+    // A's batched push is sent, and queued while offline, once A's cache
+    // holds that save as a pending write. Waiting for that, not a fixed
     // time, keeps a slow runner from saving again on A before it is sent,
     // which would fold both saves into one write and nothing be refused (#193).
-    const pending = (l) => l.startsWith('[sync] trace snapshot: hasPendingWrites=true ');
-    const pendingBefore = aTrace.filter(pending).length;
     await a.page.evaluate(saveSame);
-    for (let i = 0; i < 100 && aTrace.filter(pending).length == pendingBefore; i++)
-        await new Promise((r) => setTimeout(r, 200));
-    assert.ok(aTrace.filter(pending).length > pendingBefore, "A's write of the same board is queued");
+    await waitFor(a.page, () => firebase.firestore().doc('users/' + firebase.auth().currentUser.uid + '/kanban/board')
+        .get({ source: 'cache' }).then((s) => s.metadata.hasPendingWrites && s.data().lists.some((l) => l.notes.some((n) => n.text == 'saved on both'))));
     await b.page.evaluate(saveSame);
     await waitFor(b.page, () => firebase.firestore().doc('users/' + firebase.auth().currentUser.uid + '/kanban/board')
         .get({ source: 'server' }).then((s) => s.data().lists.some((l) => l.notes.some((n) => n.text == 'saved on both'))));
