@@ -71,8 +71,9 @@ const LISTS = [
         assert.strictEqual(Math.round(s.stripRight), 28, 'a 28px strip of the Step card shows');
 
         await drag(0, -150);
+        assert.deepStrictEqual(await saved(), { ticked: 11, open: true }, 'an up drag ticks nothing');
         await drag(0, 150, 100);
-        assert.deepStrictEqual(await saved(), { ticked: 11, open: true }, 'a vertical drag ticks nothing');
+        assert.deepStrictEqual(await saved(), { ticked: 11, open: true }, 'a down drag unticks nothing');
         assert.ok(await sheet(), 'a vertical drag leaves the Step list open');
 
         await drag(-40, 0);
