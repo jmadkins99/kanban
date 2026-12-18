@@ -57,6 +57,12 @@ swiping down goes back a Step, unticking it, or from the first Step back to
 the Card.
 _Avoid_: Checklist view, checklist page
 
+**Step list**:
+The Play deck's view of a Card's whole Checklist, opened beside its Step
+card, where the Checklist can be edited, one Step per line, without leaving
+the deck. Changing the Checklist starts it over from its first Step.
+_Avoid_: Checklist panel, routine view, preview
+
 **Arrival**:
 The moment a Card entered the List it's in now. It decides the Card's place
 among Cards of the same Priority.
@@ -94,7 +100,7 @@ _Avoid_: Critical Late, overdue
 **Checklist**:
 The ordered Steps a Recurring Card may carry, taken one at a time in the
 Play deck. Only Recurring Cards have one; a Card that stops being Recurring
-loses it. The board never shows it, only the Card editor does.
+loses it. The board never shows it; the Card editor and the Play deck's Step list do.
 _Avoid_: Subtasks, todo list
 
 **Step**:
