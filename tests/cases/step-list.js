@@ -75,6 +75,8 @@ const LISTS = [
         assert.deepStrictEqual(await saved(), { ticked: 11, open: true }, 'a vertical drag ticks nothing');
         assert.ok(await sheet(), 'a vertical drag leaves the Step list open');
 
+        await drag(-40, 0);
+        assert.ok(await sheet(), 'a left drag under 60px leaves it open');
         await drag(-160, 0);
         assert.strictEqual(await sheet(), null, 'a left drag closes it');
         assert.strictEqual(await shown(), 'step number 12', 'back on Step 12');
