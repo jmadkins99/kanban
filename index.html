@@ -2706,7 +2706,7 @@
 	 */
 	var PD_GAP = 14;            // px between neighbouring Cards on the rail, as --deck-gap in gym-tracker
 	var pdRailFrame = 0;
-	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted } while open
+	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted, stepList } while open
 	var playDeckHistory = false; // it owns the current history entry: one it pushed, or the one a resumed open took over
 	var playDeckPops = 0;        // popstates of entries it took back itself
 
@@ -3054,7 +3054,7 @@
 
 	$('body').on('pointerdown', '.pd-steplist', function(e){
 		var ev = e.originalEvent;
-		if ($(this).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary)
+		if (this != playDeck.stepList || $(this).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary) // a closing sheet is dead
 			return;
 		this.setPointerCapture(ev.pointerId);
 		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, row: $(ev.target).closest('.pd-sl-step').index('.pd-sl-step') };
@@ -3099,6 +3099,8 @@
 
 	function cancelStepListEdit()
 	{
+		if (! playDeck.stepList)
+			return;
 		var $list = $(playDeck.stepList);
 		$list.removeClass('pd-sl-editing').find('.pd-sl-read')[0].scrollTop = $list.data('readTop');
 	}
@@ -3108,6 +3110,8 @@
 	// editor applies it and the routine starts over on Step 1.
 	function saveStepList()
 	{
+		if (! playDeck.stepList) // the sheet is sliding out after a Save
+			return;
 		var $card = $(playDeck.cards[playDeck.index]), $box = $(playDeck.stepList).find('.pd-sl-box');
 		var check = Checklist.edited(cardMeta($card), { priority: Priority.of(cardMeta($card)), on: true, text: $box.val(), newId: newChecklistId() });
 		if (! check.steps)

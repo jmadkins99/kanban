@@ -22,7 +22,8 @@
  *   width, or on a flick (over 0.45 px/ms and over 22px). Vertically (axis
  *   'y') it commits past 58px, or on a flick. A flick has to move the same
  *   way as the drag on its axis; the opposite way is no flick. 'next' on the
- *   last Card and 'prev' on the first are null.
+ *   last Card is null; 'prev' on the first is null, except that with stepOpen
+ *   it is 'steplist'.
  *
  * PlayDeck.landing(index, remaining)  where the deck shows once the Card at
  *   index has been finished and left, with remaining Cards left in WIP: the
