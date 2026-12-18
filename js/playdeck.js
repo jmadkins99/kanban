@@ -11,9 +11,11 @@
  *     vx, vy   its speed in px/ms (same signs)
  *     width    the stage's width in px
  *     index    the current Card's position from 0, count how many Cards there are
+ *     stepOpen whether the current Card's Step card is open (absent: no)
  *
  * PlayDeck.gesture(drag)  'next' (a left drag), 'prev' (a right drag),
- *   'done' (an up drag), 'exit' (a down drag) or null for nothing. The page
+ *   'steplist' (a right drag on the first Card with its Step card open: the
+ *   Step list opens), 'done' (an up drag), 'exit' (a down drag) or null for nothing. The page
  *   decides what 'done' and 'exit' do: reveal DONE or EXIT on a Card without a
  *   Checklist, a Step action (Checklist.swipe) on one with. Only the locked axis counts, whatever the other one did
  *   since; no axis is null. Sideways (axis 'x') commits past 18% of the
@@ -40,7 +42,8 @@
     if (drag.axis === 'x') {
       if (! commits(drag.dx, drag.vx, drag.width * SIDE_FRACTION)) return null;
       if (drag.dx < 0) return drag.index < drag.count - 1 ? 'next' : null;
-      return drag.index > 0 ? 'prev' : null;
+      if (drag.index > 0) return 'prev';
+      return drag.stepOpen ? 'steplist' : null;
     }
     if (drag.axis === 'y') {
       if (! commits(drag.dy, drag.vy, VERTICAL_PX)) return null;
