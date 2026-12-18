@@ -873,7 +873,8 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	height: 50vh;
 	margin: 10px 0;
 	font: 11px/1.4 monospace;
-	white-space: pre;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 	box-sizing: border-box;
 }
 
