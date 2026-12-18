@@ -172,6 +172,7 @@ const LISTS = [
         // An edited, an added and a moved line save.
         await page.keyboard.type('step number 1 edited\nstep number 3\n\n  step number 2  \nbrand new step');
         await page.click('.pd-sl-save');
+        await page.evaluate(() => $('.pd-sl-save')[0].click()); // a double tap, while the sheet slides out
         await sleep(800);
         const NEW = ['step number 1 edited', 'step number 3', 'step number 2', 'brand new step'];
         assert.strictEqual(await sheet(), null, 'Save closes the sheet');
