@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=29"></script>
+  <script src="js/accentColor.js?v=30"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=29">
+  <link rel="stylesheet" href="css/kanban.css?v=30">
 
 </head>
 <body>
@@ -241,15 +241,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=29"></script>
+<script src="extras/jquery-3.6.0.min.js?v=30"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=29"></script>
-<script src="js/schedule.js?v=29"></script>
-<script src="js/due.js?v=29"></script>
-<script src="js/checklist.js?v=29"></script>
-<script src="js/group.js?v=29"></script>
-<script src="js/playdeck.js?v=29"></script>
-<script src="js/autotrace.js?v=29"></script>
+<script src="js/priority.js?v=30"></script>
+<script src="js/schedule.js?v=30"></script>
+<script src="js/due.js?v=30"></script>
+<script src="js/checklist.js?v=30"></script>
+<script src="js/group.js?v=30"></script>
+<script src="js/playdeck.js?v=30"></script>
+<script src="js/autotrace.js?v=30"></script>
 
 <script type="text/javascript">
 
@@ -2706,7 +2706,7 @@
 	 */
 	var PD_GAP = 14;            // px between neighbouring Cards on the rail, as --deck-gap in gym-tracker
 	var pdRailFrame = 0;
-	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted } while open
+	var playDeck = null;        // { list, cards, index, celebrating, landTimer, inerted, stepList } while open
 	var playDeckHistory = false; // it owns the current history entry: one it pushed, or the one a resumed open took over
 	var playDeckPops = 0;        // popstates of entries it took back itself
 
@@ -3005,6 +3005,134 @@
 		});
 	}
 
+	// @section Play deck: Step list
+	/*
+	 *	The Step list: a sheet over the first Card's Step card, listing the whole
+	 *	Checklist. It is a layer in the stage, above the rail, with its own pointer
+	 *	handling, so the deck's drags never see it: a left drag over 60px closes it
+	 *	and the list scrolls by dragging. While it is open (playDeck.stepList) the
+	 *	stage ignores drags.
+	 */
+	var PD_LIST_CLOSE_PX = 60, PD_LIST_TAP_PX = 10;
+	var pdListDrag = null;
+
+	function openStepList()
+	{
+		if (playDeck.stepList || playDeck.finishing || playDeck.celebrating)
+			return;
+		var $card = $(playDeck.cards[playDeck.index]), m = pdChecklistOf($card);
+		if (! m)
+			return;
+		var rec = pdRecord(m.checklistId), now = rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0;
+		var $list = $('<div class=pd-steplist role=region aria-label="Step list">').append($('<div class=pd-sl-read>').append(
+			$('<div class=pd-sl-head>').append($('<span class=pd-sl-name>').text(getText($card.find('.text'))),
+				$('<span class=pd-sl-count>').text('Step ' + (now + 1) + ' of ' + m.checklist.length))));
+		m.checklist.forEach(function(step, i){
+			$list.find('.pd-sl-read').append($('<div class=pd-sl-step>').toggleClass('pd-sl-past', i < now).toggleClass('pd-sl-current', i == now)
+				.append($('<span class=pd-sl-num>').text(i + 1), $('<span class=pd-sl-text>').text(step)));
+		});
+		$list.find('.pd-sl-read').append($('<div class=pd-sl-hint>').text('Tap a Step to edit \u00b7 swipe left to close'));
+		$list.append($('<div class=pd-sl-edit>').append(
+			$('<div class=pd-sl-bar>').append($('<button type=button class=pd-sl-cancel>').text('Cancel'), $('<button type=button class=pd-sl-save>').text('Save')),
+			$('<textarea class=pd-sl-box spellcheck=false aria-label="Checklist, one Step per line">')));
+		$list.appendTo('.pd-stage');
+		var read = $list.find('.pd-sl-read')[0], row = $list.find('.pd-sl-current')[0];
+		read.scrollTop = row.offsetTop - (read.clientHeight - row.offsetHeight) / 2;
+		$list[0].offsetWidth; // lay it out at its start, so the slide plays
+		$list.addClass('pd-sl-in');
+		playDeck.stepList = $list[0];
+	}
+
+	function closeStepList()
+	{
+		var list = playDeck.stepList;
+		playDeck.stepList = null;
+		pdListDrag = null;
+		$(list).removeClass('pd-sl-in');
+		setTimeout(function(){ $(list).remove(); }, 400);
+	}
+
+	$('body').on('pointerdown', '.pd-steplist', function(e){
+		var ev = e.originalEvent;
+		if (this != playDeck.stepList || $(this).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary) // a closing sheet takes no gesture of its own
+			return;
+		this.setPointerCapture(ev.pointerId);
+		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, row: $(ev.target).closest('.pd-sl-step').index('.pd-sl-step') };
+	});
+
+	$('body').on('pointerup', '.pd-steplist', function(e){
+		var ev = e.originalEvent, g = pdListDrag;
+		if (! g || ev.pointerId != g.id)
+			return;
+		pdListDrag = null;
+		var dx = ev.clientX - g.x, dy = ev.clientY - g.y;
+		if (dx < -PD_LIST_CLOSE_PX && Math.abs(dx) > Math.abs(dy))
+			closeStepList();
+		else if (Math.hypot(dx, dy) < PD_LIST_TAP_PX)
+			editStepList(g.row);
+	});
+
+	$('body').on('pointercancel', '.pd-steplist', function(e){
+		if (pdListDrag && e.originalEvent.pointerId == pdListDrag.id)
+			pdListDrag = null;
+	});
+
+	// Turns the sheet into the plain-text box, the caret at the end of Step `row`'s
+	// line (the current Step's, for a tap that wasn't on a Step).
+	function editStepList(row)
+	{
+		var $list = $(playDeck.stepList), m = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		var rec = pdRecord(m.checklistId);
+		if (row < 0)
+			row = rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0;
+		var box = $list.find('.pd-sl-box')[0], read = $list.find('.pd-sl-read')[0];
+		$list.data('readTop', read.scrollTop).addClass('pd-sl-editing');
+		var caret = m.checklist.slice(0, row + 1).join('\n').length;
+		box.value = m.checklist.slice(0, row + 1).join('\n'); // to the caret's line first, so it scrolls to the bottom
+		box.scrollTop = box.scrollHeight;
+		var top = box.scrollTop;
+		box.value = m.checklist.join('\n');
+		box.scrollTop = top;
+		box.focus({ preventScroll: true });
+		box.setSelectionRange(caret, caret);
+	}
+
+	function cancelStepListEdit()
+	{
+		if (! playDeck.stepList)
+			return;
+		var $list = $(playDeck.stepList);
+		$list.removeClass('pd-sl-editing').find('.pd-sl-read')[0].scrollTop = $list.data('readTop');
+	}
+
+	// Save goes through the Checklist module's edit decision, as the Card editor's
+	// does. An empty box is refused; a changed Checklist is applied like the Card
+	// editor applies it and the routine starts over on Step 1.
+	function saveStepList()
+	{
+		if (! playDeck.stepList) // the sheet is sliding out after a Save
+			return;
+		var $card = $(playDeck.cards[playDeck.index]), $box = $(playDeck.stepList).find('.pd-sl-box');
+		var check = Checklist.edited(cardMeta($card), { priority: Priority.of(cardMeta($card)), on: true, text: $box.val(), newId: newChecklistId() });
+		if (! check.steps)
+			return shakeControl($box);
+		if (check.changed)
+		{
+			var old = cardMeta($card).checklistId;
+			if (old)
+				pdProgress({ type: 'edited', id: old });
+			applyChecklist($card, check);
+			saveBoard();
+			pdProgress({ type: 'swipe', id: check.id, dir: 'up', count: check.steps.length });
+		}
+		closeStepList();
+		if (check.changed)
+			showPlayDeckCard();
+	}
+
+	$('body').on('click', '.pd-sl-cancel', cancelStepListEdit);
+	$('body').on('click', '.pd-sl-save', saveStepList);
+
 	// @section Play deck: moving, finishing, gesture
 	function movePlayDeck(delta, from)
 	{
@@ -3058,7 +3186,7 @@
 	 *	(Checklist.swipe).
 	 *	Only the first pointer drags, and a cancelled one springs back.
 	 */
-	var PD_ACTIONS = { next: function(from){ playDeck.finishing || movePlayDeck(1, from); }, prev: function(from){ playDeck.finishing || movePlayDeck(-1, from); }, exit: function(){ pdStepSwipe('down') || revealPlayDeckExit(); }, done: function(){ pdStepSwipe('up') || revealPlayDeckDone(); } };
+	var PD_ACTIONS = { next: function(from){ playDeck.finishing || movePlayDeck(1, from); }, prev: function(from){ playDeck.finishing || movePlayDeck(-1, from); }, steplist: openStepList, exit: function(){ pdStepSwipe('down') || revealPlayDeckExit(); }, done: function(){ pdStepSwipe('up') || revealPlayDeckDone(); } };
 	var pdDrag = null, pdPaint = 0;
 
 	// One of DONE and EXIT shows at a time.
@@ -3126,7 +3254,7 @@
 
 	$('body').on('pointerdown', '.pd-stage', function(e){
 		var ev = e.originalEvent;
-		if (pdDrag || ! ev.isPrimary) // one drag at a time, whatever device starts another
+		if (pdDrag || ! ev.isPrimary || playDeck.stepList) // one drag at a time, whatever device starts another; none under the Step list
 			return;
 		this.setPointerCapture(ev.pointerId);
 
@@ -3174,7 +3302,7 @@
 			return;
 		var held = e.originalEvent.timeStamp - g.lastT > 100; // a pause before release leaves no flick
 		var move = PlayDeck.gesture({ dx: g.dx, dy: g.dy, vx: held ? 0 : g.vx, vy: held ? 0 : g.vy, width: g.width, axis: g.axis,
-			index: playDeck.index, count: playDeck.cards.length + (playDeck.celebrating ? 1 : 0) });
+			stepOpen: $('.pd-slot.pd-active').hasClass('pd-step-open'), index: playDeck.index, count: playDeck.cards.length + (playDeck.celebrating ? 1 : 0) });
 		if ((g.ignore || playDeck.celebrating) && move != 'next' && move != 'prev') // a touch that only put EXIT or DONE away, or one in the celebration
 			return;
 		if (PD_ACTIONS[move])
@@ -4041,11 +4169,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=29"></script>
-<script src="js/celebrate.js?v=29"></script>
-<script src="js/ranks.js?v=29"></script>
-<script src="js/levelup.js?v=29"></script>
-<script src="js/xp.js?v=29"></script>
-<script src="js/sync.js?v=29"></script>
+<script src="js/cardmenu.js?v=30"></script>
+<script src="js/celebrate.js?v=30"></script>
+<script src="js/ranks.js?v=30"></script>
+<script src="js/levelup.js?v=30"></script>
+<script src="js/xp.js?v=30"></script>
+<script src="js/sync.js?v=30"></script>
 
 </html>
