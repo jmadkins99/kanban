@@ -46,6 +46,12 @@ const ROWS = [
     ['prev on the first Card is nothing', drag({ ...X, dx: 100, index: 0 }), null],
     ['next on the first Card works', drag({ ...X, dx: -100, index: 0 }), 'next'],
     ['prev on the last Card works', drag({ ...X, dx: 100, index: 4 }), 'prev'],
+    ['a right drag on the first Card with the Step card open opens the Step list', drag({ ...X, dx: 100, index: 0, stepOpen: true }), 'steplist'],
+    ['a right drag on the first Card with the face showing is nothing', drag({ ...X, dx: 100, index: 0, stepOpen: false }), null],
+    ['a right drag on a later Card with the Step card open is still prev', drag({ ...X, dx: 100, index: 1, stepOpen: true }), 'prev'],
+    ['a right drag under 18% on the first Card with the Step card open is nothing', drag({ ...X, dx: 72, index: 0, stepOpen: true }), null],
+    ['a left drag on the first Card with the Step card open is still next', drag({ ...X, dx: -100, index: 0, stepOpen: true }), 'next'],
+
     ['done works on the last Card', drag({ ...Y, dy: -100, index: 4 }), 'done'],
     ['exit works on the first Card', drag({ ...Y, dy: 100, index: 0 }), 'exit'],
 ];
