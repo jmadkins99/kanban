@@ -3,7 +3,7 @@
 // phone shows one List per screen). Each shot is the screen as that device
 // shows it, not the page below the fold. Device scale factor 2.
 //
-//   node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--sizes desktop,half,phone] [--deck <n>]
+//   node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--sizes desktop,half,phone] [--deck <n> | --steplist <n>]
 //
 // The seed file holds a board's { title, lists } as seedBoard takes it (an
 // `id` is optional). --clock freezes the page's clock at that local time.
@@ -11,7 +11,15 @@
 // from 1. --sizes defaults to desktop,phone. --deck
 // shoots, instead of the board, the Play deck of the List at position n (a
 // WIP List with Cards) at each size: open, with DONE revealed and with EXIT
-// revealed. Shots are named <size>[-list<n>].png, or
+// revealed. --steplist <n> opens, on List n's Play deck, the first Card's
+// Step list (that Card needs a Checklist with its Step card open) and shoots
+// <size>-steplist-read.png (sheet open) and <size>-steplist-edit.png (after a
+// tap on the Step two below the current one). The Checklist's progress lives
+// in localStorage, so the seed may carry an optional top-level `progress`
+// (the value of `nullboard.checklist.<board id>`, e.g.
+// {"recs":{"<checklistId>":{"ticked":11,"open":true}},"showing":"<checklistId>"});
+// the tool strips it from the board and seeds it into localStorage.
+// Shots are named <size>[-list<n>].png, or
 // <size>-deck-<open|done|exit>.png with --deck; each path written is
 // printed. Exits non-zero on a page error, and prints it, and refuses a seed
 // Card whose extra fields the app would silently drop (checkSeed).
@@ -27,12 +35,12 @@ const SIZES = {
 };
 const DEFAULT_SIZES = ['desktop', 'phone'];
 const DECK_STATES = ['open', 'done', 'exit'];
-const USAGE = 'usage: node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--sizes desktop,half,phone] [--deck <n>]';
+const USAGE = 'usage: node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--sizes desktop,half,phone] [--deck <n> | --steplist <n>]';
 
 function parseArgs(argv) {
     const pos = [], opt = {};
     for (let i = 0; i < argv.length; i++) {
-        const m = /^--(clock|lists|sizes|deck)$/.exec(argv[i]);
+        const m = /^--(clock|lists|sizes|deck|steplist)$/.exec(argv[i]);
         if (!m) { pos.push(argv[i]); continue; }
         if (i + 1 >= argv.length) throw new Error(argv[i] + ' needs a value');
         opt[m[1]] = argv[++i];
@@ -45,7 +53,9 @@ function parseArgs(argv) {
     const sizes = (opt.sizes || DEFAULT_SIZES.join(',')).split(',');
     for (const z of sizes) if (!SIZES[z]) throw new Error('unknown size: ' + z + ' (' + Object.keys(SIZES).join(', ') + ')');
     if (opt.deck && !/^[1-9]\d*$/.test(opt.deck)) throw new Error('--deck takes a List position from 1: ' + opt.deck);
-    return { seed: pos[0], out: pos[1], clock: opt.clock, lists, sizes, deck: opt.deck && +opt.deck };
+    if (opt.steplist && !/^[1-9]\d*$/.test(opt.steplist)) throw new Error('--steplist takes a List position from 1: ' + opt.steplist);
+    if (opt.deck && opt.steplist) throw new Error('--deck and --steplist are exclusive');
+    return { seed: pos[0], out: pos[1], clock: opt.clock, lists, sizes, deck: opt.deck && +opt.deck, steplist: opt.steplist && +opt.steplist };
 }
 
 // A Card's extra fields (priority, wip, ...) sit flat on the note, and an
@@ -65,14 +75,19 @@ function checkSeed(board) {
 (async () => {
     const args = parseArgs(process.argv.slice(2));
     const board = Object.assign({ id: 1 }, JSON.parse(fs.readFileSync(args.seed, 'utf8')));
+    const progress = board.progress;
+    delete board.progress;
     checkSeed(board);
     const count = board.lists.length;
     const lists = args.lists || board.lists.map((_, i) => i + 1);
     for (const n of lists) if (n > count) throw new Error(`--lists: no List ${n}, the board has ${count}`);
     if (args.deck > count) throw new Error(`--deck: no List ${args.deck}, the board has ${count}`);
+    if (args.steplist > count) throw new Error(`--steplist: no List ${args.steplist}, the board has ${count}`);
+    if (args.steplist && !progress) throw new Error('--steplist: the seed needs a "progress" field (see the header)');
     fs.mkdirSync(args.out, { recursive: true });
 
     const seeds = [seedBoard(board)];
+    if (progress) seeds.push(`localStorage.setItem('nullboard.checklist.${board.id}', ${JSON.stringify(JSON.stringify(progress))});`);
     if (args.clock) seeds.unshift(fakeClock(args.clock, { freeze: true }));
     const app = await openApp(seeds, { demo: false });
     const { page } = app;
@@ -112,12 +127,47 @@ function checkSeed(board) {
         await page.waitForFunction(() => !$('.play-deck-layer').length);
     };
 
+    // The first Card's Step list on List n's Play deck: open it with a
+    // rightward drag, then tap the Step two below the current one.
+    const shootStepList = async (prefix, n) => {
+        const opened = await page.evaluate((i) => {
+            const b = $('.wrap .board .list').eq(i).find('.head .play-deck');
+            if (!b.is(':visible')) return false;
+            b.click();
+            return true;
+        }, n - 1);
+        if (!opened) throw new Error(`--steplist: List ${n} shows no play button (it must be a WIP List with Cards)`);
+        await page.waitForFunction(() => $('.play-deck-layer:visible').length);
+        await sleep(500);
+        const [x, y] = await page.evaluate(() => { const r = $('.pd-stage')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let i = 1; i <= 6; i++) { await page.mouse.move(x + 160 * i / 6, y); await sleep(20); }
+        await page.mouse.up();
+        await sleep(800);
+        if (!await page.evaluate(() => $('.pd-sl-step').length)) throw new Error('--steplist: the Step list did not open (the first Card needs a Checklist with its Step card open)');
+        await shoot(`${prefix}-steplist-read`);
+        const at = await page.evaluate(() => {
+            const steps = $('.pd-sl-step').toArray();
+            let cur = steps.findIndex((s) => /current|now|cur/.test(s.className));
+            if (cur < 0) cur = 0;
+            const r = steps[Math.min(cur + 2, steps.length - 1)].getBoundingClientRect();
+            return [r.left + r.width / 2, r.top + r.height / 2];
+        });
+        await page.mouse.click(at[0], at[1]);
+        await sleep(500);
+        await shoot(`${prefix}-steplist-edit`);
+        await page.evaluate(() => history.back());
+        await page.waitForFunction(() => !$('.play-deck-layer').length);
+    };
+
     try {
         for (const size of args.sizes) {
             // A change of isMobile reloads the page.
             await page.setViewport(SIZES[size]);
             await page.waitForSelector('.wrap .board');
             await ready();
+            if (args.steplist) { await shootStepList(size, args.steplist); continue; }
             if (args.deck) { await shootDeck(size, args.deck); continue; }
             if (size != 'phone') { await shoot(size); continue; }
             for (const n of lists) {
