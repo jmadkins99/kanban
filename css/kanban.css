@@ -860,6 +860,33 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	padding-right: 10px;
 }
 
+/* @section Overlay: Auto-submit trace */
+.overlay > div.auto-trace {
+	padding: 20px 25px;
+	width: min(600px, calc(100vw - 40px));
+	margin-top: 40px;
+}
+
+.overlay > div.auto-trace textarea {
+	display: block;
+	width: 100%;
+	height: 50vh;
+	margin: 10px 0;
+	font: 11px/1.4 monospace;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	box-sizing: border-box;
+}
+
+.overlay > div.auto-trace .save {
+	text-align: right;
+}
+
+.overlay > div.auto-trace .save a {
+	color: #1489db;
+	margin-left: 15px;
+}
+
 /***/
 
 .overlay .backup-conf {

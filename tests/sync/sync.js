@@ -373,6 +373,77 @@ scenario('same board saved on both', 2, async () => {
     assert.strictEqual(await a.page.evaluate(() => NB.board.revision), revisionBefore + 2, "no other board landed on A");
 });
 
+// The phone (B) saved last thing at night with no signal, so its write was
+// queued, and it opens next morning (#192). Its reopened page's writes are
+// held back for 3 s from the first one, as a slow network can, so the
+// server's board arrives while that queued write is still pending. Auto-
+// submit must wait for that write to settle, or it files the day and clears
+// Done, and then the board the write settles to (Done's Cards still in it)
+// lands over the cleared one: the day stays filed, Done never clears.
+// `stale`: A moved a Card meanwhile, so B's queued write is refused, and the
+// day B files is the cloud's board, with A's move, not its own stale one.
+async function queuedWriteNextDay(stale) {
+    await freshBoard();
+    const done = [{ text: 'done last night', priority: 'low', arrival: 1 }, { text: 'done too', priority: 'low', arrival: 2 }];
+    await a.page.evaluate((done) => { NB.board.lists.push({ title: 'Done', notes: done }); showBoard(true); saveBoard(); }, done);
+    await waitFor(b.page, () => NB.board.lists.some((l) => isDoneTitle(l.title) && l.notes.length == 2));
+    await new Promise((r) => setTimeout(r, 1500)); // A's write settles on both
+    const day = await b.page.evaluate(() => NB.board.day);
+    await b.page.evaluate(() => firebase.firestore().disableNetwork());
+    const moved = await a.page.evaluate(() => NB.board.lists[0].notes[NB.board.lists[0].notes.length - 1].text);
+    if (stale) {
+        await moveCard(a.page, 0, -1, 1);
+        await waitFor(a.page, (t) => firebase.firestore().doc('users/' + firebase.auth().currentUser.uid + '/kanban/board')
+            .get({ source: 'server' }).then((s) => s.data().lists[1].notes.some((n) => n.text == t)), moved);
+    }
+    await b.page.evaluate(() => { setText($('.wrap .board .list').eq(2).find('.card .text').first(), 'saved on B last thing'); saveBoard(); });
+    await new Promise((r) => setTimeout(r, 1500)); // B's batched push is sent, queued while offline
+    // Next morning, from B's next open on (not this page's, whose tick would file offline).
+    const morning = await b.page.evaluate(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 7, 37).getTime(); });
+    await b.page.evaluate((t) => { localStorage.setItem('test.clock', String(t)); localStorage.removeItem('test.frozen'); }, morning);
+    const hold = await b.page.evaluateOnNewDocument(() => {
+        const fetch = window.fetch;
+        let until = null; // 3 s after the first Write request
+        window.fetch = function (req) {
+            if (! String(req && req.url || req).includes('/Write/channel')) return fetch.apply(this, arguments);
+            if (until == null) until = Date.now() + 3000;
+            const wait = until - Date.now();
+            if (wait <= 0) return fetch.apply(this, arguments);
+            return new Promise((r) => setTimeout(r, wait)).then(() => fetch.apply(this, arguments));
+        };
+    });
+    try {
+        await b.reload();
+        await b.page.removeScriptToEvaluateOnNewDocument(hold.identifier);
+        assert.strictEqual(await ready(b.page), 'signed-in');
+        await waitFor(b.page, (day) => loadHistory().some((e) => e.day == day), day);
+        await new Promise((r) => setTimeout(r, 5000)); // B's queued write, and anything after it, would have landed by now
+        const doneOf = (lists) => lists.filter((l) => l.title == 'Done').flatMap((l) => l.notes.map((n) => n.text));
+        assert.deepStrictEqual(doneOf(await boardOf(b.page)), [], 'Done is cleared on B');
+        await waitFor(a.page, () => ! NB.board.lists.some((l) => isDoneTitle(l.title) && l.notes.length)).catch(() => {});
+        assert.deepStrictEqual(doneOf((await cloudBoard(a.page)).lists), [], 'and in the cloud');
+        assert.deepStrictEqual(doneOf(await boardOf(a.page)), [], 'and on A');
+        const filed = await b.page.evaluate((day) => loadHistory().find((e) => e.day == day), day);
+        assert.deepStrictEqual(doneOf(filed.lists), done.map((n) => n.text), "the day is filed with Done's Cards");
+        assert.strictEqual(has(filed.lists, 1, moved), stale, stale ? "it's the cloud's board, with A's move" : 'B filed its own board');
+        assert.strictEqual(holdsText(filed.lists, 'saved on B last thing'), ! stale, stale ? "not B's stale save" : "with B's last save");
+    } catch (e) {
+        console.log('queued write next day failed: ' + e.message + ' B trace: ' + JSON.stringify(await b.page.evaluate(() => AutoTrace.read())));
+        throw e;
+    } finally {
+        // Back to today, and the day unfiled, for the scenarios after this one.
+        // B reopens on today's clock: its SDK's timers stall on a clock that
+        // went back, so A deletes the day.
+        await setClock(b.page, await a.page.evaluate(() => Date.now()));
+        await b.reload();
+        await a.page.evaluate((day) => { NB.storage.setJson('history', loadHistory().filter((e) => e.day != day)); cloudSync.dayDeleted(day); }, day);
+        await waitFor(b.page, (day) => ! loadHistory().some((e) => e.day == day), day);
+    }
+}
+
+scenario('queued write next day', 1, () => queuedWriteNextDay(false));
+scenario('stale queued write next day', 3, () => queuedWriteNextDay(true));
+
 scenario('another sort', 1, async () => {
     await freshBoard();
     // A sorts its Lists another way, as a tab still on an older version
