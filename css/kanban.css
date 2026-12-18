@@ -860,7 +860,7 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	padding-right: 10px;
 }
 
-/***/
+/* @section Overlay: Auto-submit trace */
 .overlay > div.auto-trace {
 	padding: 20px 25px;
 	width: min(600px, calc(100vw - 40px));

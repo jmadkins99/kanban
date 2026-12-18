@@ -8,9 +8,13 @@
  * ISO string (UTC), `ev` what happened. index.html and js/sync.js log:
  *   filed       a day went into History    { day, done: Cards in Done }
  *   cleared     a Done Card was removed    { text }
- *   to wait     a Recurring Card in Done went back to wait  { text }
+ *   to wait     a Recurring Card in Done went back for its next Due date
+ *               (to Backlog, or To-Do when that's today)  { text }
  *   saved       the save after clearing Done  { day: the board's day }
- *   refused     the cloud refused a board write  { made, seen, stale }
+ *   refused     the cloud refused a board write this page sent  { made, seen, stale }.
+ *               A write queued in an earlier open and refused in this one
+ *               isn't traced (its handler is gone); its board shows up as
+ *               `replaced`
  *   replaced    the cloud's board landed over this device's  { day, done }
  *   restored    the page came back from the back-forward cache  { day }
  *

@@ -48,8 +48,9 @@
  *	  (saved last thing at night with no signal) settles to a board that
  *	  lands over this device's, so a day filed and Done cleared before it
  *	  settled would see Done come back, with the day already filed (#192).
- *	- A refused board write, and the cloud's board landing over this
- *	  device's, go into the Auto-submit trace (js/autotrace.js).
+ *	- A refused board write this page sent (not one queued in an earlier
+ *	  open), and the cloud's board landing over this device's, go into the
+ *	  Auto-submit trace (js/autotrace.js).
  *	- Signing in or out reloads the page, like gym-tracker.
  */
 (function () {

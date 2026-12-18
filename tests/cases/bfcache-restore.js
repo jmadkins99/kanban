@@ -1,7 +1,7 @@
 // A page the browser brings back from its back-forward cache, as iOS Safari
 // does on waking, comes back as it was: a board still on the day that has
-// since ended. The tick still files that day and clears Done (#192's second
-// guess, which this checks), and the restore goes into the Auto-submit trace.
+// since ended. The tick still files that day and clears Done, and the
+// restore goes into the Auto-submit trace.
 const assert = require('assert');
 const { openApp, seedBoard, fakeClock, setClock, wake, settle, sleep } = require('../lib');
 
