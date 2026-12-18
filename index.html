@@ -3032,6 +3032,9 @@
 				.append($('<span class=pd-sl-num>').text(i + 1), $('<span class=pd-sl-text>').text(step)));
 		});
 		$list.find('.pd-sl-read').append($('<div class=pd-sl-hint>').text('Tap a Step to edit \u00b7 swipe left to close'));
+		$list.append($('<div class=pd-sl-edit>').append(
+			$('<div class=pd-sl-bar>').append($('<button type=button class=pd-sl-cancel>').text('Cancel'), $('<button type=button class=pd-sl-save>').text('Save')),
+			$('<textarea class=pd-sl-box spellcheck=false aria-label="Checklist, one Step per line">')));
 		$list.appendTo('.pd-stage');
 		var read = $list.find('.pd-sl-read')[0], row = $list.find('.pd-sl-current')[0];
 		read.scrollTop = row.offsetTop - (read.clientHeight - row.offsetHeight) / 2;
@@ -3051,10 +3054,10 @@
 
 	$('body').on('pointerdown', '.pd-steplist', function(e){
 		var ev = e.originalEvent;
-		if (pdListDrag || ! ev.isPrimary)
+		if ($(this).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary)
 			return;
 		this.setPointerCapture(ev.pointerId);
-		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, row: $(ev.target).closest('.pd-sl-step').index('.pd-sl-step') };
 	});
 
 	$('body').on('pointerup', '.pd-steplist', function(e){
@@ -3065,12 +3068,66 @@
 		var dx = ev.clientX - g.x, dy = ev.clientY - g.y;
 		if (dx < -PD_LIST_CLOSE_PX && Math.abs(dx) > Math.abs(dy))
 			closeStepList();
+		else if (Math.hypot(dx, dy) < PD_LIST_TAP_PX)
+			editStepList(g.row);
 	});
 
 	$('body').on('pointercancel', '.pd-steplist', function(e){
 		if (pdListDrag && e.originalEvent.pointerId == pdListDrag.id)
 			pdListDrag = null;
 	});
+
+	// Turns the sheet into the plain-text box, the caret at the end of Step `row`'s
+	// line (the current Step's, for a tap that wasn't on a Step).
+	function editStepList(row)
+	{
+		var $list = $(playDeck.stepList), m = pdChecklistOf($(playDeck.cards[playDeck.index]));
+		var rec = pdRecord(m.checklistId);
+		if (row < 0)
+			row = rec ? Math.min(rec.ticked, m.checklist.length - 1) : 0;
+		var box = $list.find('.pd-sl-box')[0], read = $list.find('.pd-sl-read')[0];
+		$list.data('readTop', read.scrollTop).addClass('pd-sl-editing');
+		var caret = m.checklist.slice(0, row + 1).join('\n').length;
+		box.value = m.checklist.slice(0, row + 1).join('\n'); // to the caret's line first, so it scrolls to the bottom
+		box.scrollTop = box.scrollHeight;
+		var top = box.scrollTop;
+		box.value = m.checklist.join('\n');
+		box.scrollTop = top;
+		box.focus({ preventScroll: true });
+		box.setSelectionRange(caret, caret);
+	}
+
+	function cancelStepListEdit()
+	{
+		var $list = $(playDeck.stepList);
+		$list.removeClass('pd-sl-editing').find('.pd-sl-read')[0].scrollTop = $list.data('readTop');
+	}
+
+	// Save goes through the Checklist module's edit decision, as the Card editor's
+	// does. An empty box is refused; a changed Checklist is applied like the Card
+	// editor applies it and the routine starts over on Step 1.
+	function saveStepList()
+	{
+		var $card = $(playDeck.cards[playDeck.index]), $box = $(playDeck.stepList).find('.pd-sl-box');
+		var check = Checklist.edited(cardMeta($card), { priority: Priority.of(cardMeta($card)), on: true, text: $box.val(), newId: newChecklistId() });
+		if (! check.steps)
+			return shakeControl($box);
+		if (check.changed)
+		{
+			var old = cardMeta($card).checklistId;
+			if (old)
+				pdProgress({ type: 'edited', id: old });
+			applyChecklist($card, check);
+			saveBoard();
+			pdProgress({ type: 'swipe', id: check.id, dir: 'up', count: check.steps.length });
+		}
+		closeStepList();
+		if (check.changed)
+			showPlayDeckCard();
+	}
+
+	$('body').on('click', '.pd-sl-cancel', cancelStepListEdit);
+	$('body').on('click', '.pd-sl-save', saveStepList);
 
 	// @section Play deck: moving, finishing, gesture
 	function movePlayDeck(delta, from)

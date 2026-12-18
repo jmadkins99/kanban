@@ -2086,6 +2086,67 @@ button {
 	touch-action: pan-y; /* it scrolls by dragging; sideways reaches the sheet's own handling */
 }
 
+.pd-sl-edit {
+	display: none;
+	flex: 1;
+	min-height: 0;
+	flex-direction: column;
+	gap: 12px;
+	padding: 14px;
+}
+
+.pd-steplist.pd-sl-editing .pd-sl-read {
+	display: none;
+}
+
+.pd-steplist.pd-sl-editing .pd-sl-edit {
+	display: flex;
+}
+
+.pd-sl-bar {
+	display: flex;
+	gap: 12px;
+}
+
+.pd-sl-bar button {
+	flex: 1;
+	padding: 12px;
+	border: 1px solid var(--accent-muted);
+	border-radius: 10px;
+	background: transparent;
+	color: #e6e6f2;
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.pd-sl-bar .pd-sl-save {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+
+.pd-sl-box {
+	flex: 1;
+	min-height: 0;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	padding: 12px;
+	border: 1px solid var(--accent-muted);
+	border-radius: 8px;
+	background: #1c1c30;
+	color: #e6e6f2;
+	font-size: 16px;
+	line-height: 1.45;
+	resize: none;
+	overflow-y: auto;
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+.pd-sl-box:focus {
+	outline: 1px solid var(--accent-hi);
+}
+
 .pd-sl-head {
 	display: flex;
 	justify-content: space-between;
