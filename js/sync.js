@@ -43,6 +43,13 @@
  *	  offline (asleep across midnight, say) can't overwrite the one another
  *	  device filed. After a refusal this device takes the cloud's History
  *	  from the server, never the stale copy in its cache.
+ *	- Auto-submit waits for sync.boardFresh: the server's board, seen with
+ *	  no write of this device's pending. A write queued in an earlier open
+ *	  (saved last thing at night with no signal) settles to a board that
+ *	  lands over this device's, so a day filed and Done cleared before it
+ *	  settled would see Done come back, with the day already filed (#192).
+ *	- A refused board write, and the cloud's board landing over this
+ *	  device's, go into the Auto-submit trace (js/autotrace.js).
  *	- Signing in or out reloads the page, like gym-tracker.
  */
 (function () {
@@ -165,7 +172,7 @@
 		var queued = false; // a write of this device's is pending, maybe queued in an earlier open: until the server's board arrives, the cache's may be the one its refusal rolled back to
 		var known  = false; // whether the cloud's board is known yet (never push blind)
 		var timer  = null;
-		var fresh;          // resolves sync.boardFresh: the server's board has been seen
+		var fresh;          // resolves sync.boardFresh: the server's board has been seen, with no write of this device's pending
 		sync.boardFresh = new Promise(function (r) { fresh = r; });
 
 		// A map's keys in a fixed order, at every depth (a Card's Schedule is
@@ -307,14 +314,18 @@
 					' rev=' + (snap.exists ? snap.data().rev || null : 'none') + ' stale=' + stale + ' queued=' + queued + ' batched=' + (timer != null);
 			});
 
-			if (! snap.metadata.fromCache) // its callbacks run after this one, once the board is applied
-				fresh();
-
 			if (snap.metadata.hasPendingWrites) // our own write, not news
 			{
 				queued = true;
 				return;
 			}
+
+			// The server's board, with no write of ours pending. Not before:
+			// a write queued in an earlier open settles to a board of its own
+			// (its own, or the cloud's when refused), which lands over
+			// anything Auto-submit did meanwhile, such as clearing Done (#192).
+			if (! snap.metadata.fromCache) // its callbacks run after this one, once the board is applied
+				fresh();
 
 			// A cache board after our own pending write is the one that
 			// write's refusal rolled back to, or the write's own board
