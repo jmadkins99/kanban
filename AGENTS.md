@@ -23,6 +23,16 @@ cd firebase && npx -y firebase-tools@15.36.0 deploy --only firestore:rules
 
 Prod board, History or write rates: `docs/prod-tools/`.
 
+## Troubleshooting Auto-submit
+
+When Josh reports that Auto-submit misbehaved on a device (a day not filed,
+Done not cleared, Cards coming back), remind him that the device keeps an
+Auto-submit trace: ≡ menu → Auto-submit trace, then Copy. Ask him to paste it
+from the device where it happened, since the trace lives in that device's
+localStorage only. It lists the last 60 events (day filed, Cards cleared or
+sent back to wait, the save, a refused board write, the board replaced by the
+cloud's, a back-forward cache restore); `js/autotrace.js` documents each one.
+
 ## Screenshot tool
 
 When the web-app playbook's screenshot check applies, take the shots with
