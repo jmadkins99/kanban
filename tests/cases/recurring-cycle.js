@@ -123,6 +123,40 @@ const { openApp, settle, moveCard, sleep, fakeClock, setClock: setPageClock, wak
         assert.ok(b[0].includes('renew insurance'), 'no Backlog: the first List: ' + JSON.stringify(b));
         assert.ok(b[1].includes('water plants'), '"to do" is To-Do');
 
+        // A daily Schedule on Mon to Thu (Dec 7 2028 is a Thursday): finished
+        // on time, or Late, it waits over the weekend and comes back on Monday.
+        await rename(0, 'Backlog');
+        await rename(1, 'To-Do');
+        await setClock('2028-12-07 10:00');
+        await page.evaluate(() => {
+            const office = { unit: 'daily', start: '2028-12-01', days: [true, true, true, true, false, false, false] };
+            const r = (text, due) => ({ text, priority: 'recurring', schedule: office, due });
+            const [backlog, todo, wip, done] = NB.board.lists;
+            backlog.notes = []; todo.notes = []; wip.notes = [];
+            done.notes = [r('office', '2028-12-07'), r('late office', '2028-12-04')];
+            NB.board.day = '2028-12-07';
+            NB.storage.saveBoard(NB.board);
+        });
+        await app.reload();
+        await sleep(300);
+        await setClock('2028-12-08 00:00');
+        await wake();
+        b = await board();
+        assert.deepStrictEqual([...b[0]].sort(), ['late office', 'office'], 'both go back to Backlog');
+        assert.deepStrictEqual(b[1], [], 'and not to To-Do');
+        for (const t of ['office', 'late office'])
+            assert.strictEqual((await saved(t)).due, '2028-12-11', t + ' is due on Monday');
+        assert.match(await slot('office'), /^Next: (Dec 11|11 Dec)$/, 'and shows Monday');
+        assert.deepStrictEqual((await saved('office')).schedule, { unit: 'daily', start: '2028-12-01', days: [true, true, true, true, false, false, false] }, 'the Schedule is kept');
+
+        await setClock('2028-12-09 10:00');
+        await wake();
+        assert.deepStrictEqual((await board())[1], [], 'still waiting on Saturday');
+        await setClock('2028-12-11 00:00');
+        await wake();
+        b = await board();
+        assert.deepStrictEqual([...b[1]].sort(), ['late office', 'office'], 'on Monday they move on to To-Do');
+
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
         await app.close();
