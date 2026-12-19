@@ -1467,7 +1467,8 @@ button {
 
 /* The Card editor's Schedule line under a Recurring Card's name:
    "Every [N] [days / weeks / months] starting [date]", and the Due line
-   under a Critical Card's: "Due [date]", empty or tomorrow on. */
+   under a Critical Card's: "Due [date]", empty or tomorrow on. A daily
+   Schedule ({unit:'daily', start, days:[mon..sun]}) hides "Every [N]". */
 .board .card .card-schedule,
 .board .card .card-checklist,
 .board .card .card-due {

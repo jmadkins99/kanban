@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=34"></script>
+  <script src="js/accentColor.js?v=35"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=34">
+  <link rel="stylesheet" href="css/kanban.css?v=35">
 
 </head>
 <body>
@@ -242,15 +242,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=34"></script>
+<script src="extras/jquery-3.6.0.min.js?v=35"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=34"></script>
-<script src="js/schedule.js?v=34"></script>
-<script src="js/due.js?v=34"></script>
-<script src="js/checklist.js?v=34"></script>
-<script src="js/group.js?v=34"></script>
-<script src="js/playdeck.js?v=34"></script>
-<script src="js/autotrace.js?v=34"></script>
+<script src="js/priority.js?v=35"></script>
+<script src="js/schedule.js?v=35"></script>
+<script src="js/due.js?v=35"></script>
+<script src="js/checklist.js?v=35"></script>
+<script src="js/group.js?v=35"></script>
+<script src="js/playdeck.js?v=35"></script>
+<script src="js/autotrace.js?v=35"></script>
 
 <script type="text/javascript">
 
@@ -2537,7 +2537,8 @@
 
 	// The Card editor's Schedule line, "Every [N] [unit] starting [date]", shown
 	// while the picked Priority is Recurring. It starts from the Card's
-	// Schedule, or every 1 week from today.
+	// Schedule, or every 1 week from today. A daily Schedule, stored as
+	// {unit:'daily', start, days:[mon..sun]}, hides "Every [N]" and shows the week strip.
 	function showScheduleLine($card, p)
 	{
 		var on = Priority.isRecurring({ priority: p });
@@ -4192,11 +4193,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=34"></script>
-<script src="js/celebrate.js?v=34"></script>
-<script src="js/ranks.js?v=34"></script>
-<script src="js/levelup.js?v=34"></script>
-<script src="js/xp.js?v=34"></script>
-<script src="js/sync.js?v=34"></script>
+<script src="js/cardmenu.js?v=35"></script>
+<script src="js/celebrate.js?v=35"></script>
+<script src="js/ranks.js?v=35"></script>
+<script src="js/levelup.js?v=35"></script>
+<script src="js/xp.js?v=35"></script>
+<script src="js/sync.js?v=35"></script>
 
 </html>
