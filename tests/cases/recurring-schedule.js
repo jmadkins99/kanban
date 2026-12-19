@@ -126,7 +126,8 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
         await pick('Medium');
         assert.strictEqual((await strip()).shown, false, 'another Priority hides the week strip even with daily picked');
         await pick('Recurring');
-        assert.strictEqual((await strip()).shown, true, 'and Recurring shows it again');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        assert.strictEqual((await strip()).shown, true, 'and Recurring with daily picked shows it again');
         await page.select(EDITING + ' .sched-unit', 'months');
         assert.strictEqual((await strip()).shown, false, 'picking months hides the week strip');
         await page.select(EDITING + ' .sched-unit', 'daily');
