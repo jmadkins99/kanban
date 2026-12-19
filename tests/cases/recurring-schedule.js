@@ -91,6 +91,42 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
             ['1', 'weeks', '2028-02-23'], 'and defaults to every 1 week from today');
         await page.select(EDITING + ' .sched-unit', 'daily');
         assert.strictEqual(await everyShown(), false, 'picking daily hides "Every [N]"');
+        // The week strip: shown for daily only, between the Schedule line and "Add checklist".
+        const SEG = EDITING + ' .card-week button';
+        const strip = () => page.evaluate((s) => ({
+            shown: $(s).find('.card-week').is(':visible'),
+            labels: $(s).find('.card-week button').map((_, b) => b.textContent).get(),
+            pressed: $(s).find('.card-week button').map((_, b) => b.getAttribute('aria-pressed')).get().join(','),
+            between: $(s).find('.card-week').prev().is('.card-schedule') && $(s).find('.card-week').next().is('.card-checklist'),
+            height: Math.round($(s).find('.card-week button')[0].getBoundingClientRect().height),
+        }), EDITING);
+        let w = await strip();
+        assert.ok(w.shown && w.between, 'picking daily shows the week strip between the Schedule line and "Add checklist"');
+        assert.deepStrictEqual(w.labels, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+        assert.strictEqual(w.pressed, 'true,true,true,true,true,true,true', 'all seven segments start highlighted');
+        assert.ok(w.height >= 40, 'each segment is easy to tap');
+        const tap = async (i) => { const h = (await page.$$(SEG))[i]; await h.click(); await sleep(50); };
+        const open = () => page.evaluate((s) => $(s).length == 1, EDITING);
+        await tap(4);
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,true,true', 'a click unhighlights a segment');
+        assert.ok(await open(), 'toggling a segment keeps the Card editor open');
+        assert.ok(await page.evaluate((s) => document.activeElement == $(s).children('.edit')[0], EDITING), 'and the focus stays in the Card name');
+        await tap(4);
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,true,true,true', 'a second click highlights it again');
+        await (await page.$$(SEG))[2].focus();
+        await page.keyboard.press('Space');
+        await sleep(50);
+        assert.strictEqual((await strip()).pressed, 'true,true,false,true,true,true,true', 'the keyboard toggles a segment');
+        assert.ok(await open(), 'and keeps the Card editor open');
+        await tap(2);
+        for (const i of [1, 2, 3, 4, 5, 6]) await tap(i);
+        assert.strictEqual((await strip()).pressed, 'true,false,false,false,false,false,false', 'all but one unhighlighted');
+        await tap(0);
+        assert.strictEqual((await strip()).pressed, 'true,false,false,false,false,false,false', 'the last highlighted segment ignores a tap');
+        await page.select(EDITING + ' .sched-unit', 'months');
+        assert.strictEqual((await strip()).shown, false, 'picking months hides the week strip');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        assert.strictEqual((await strip()).shown, true, 'and daily shows it again');
         await page.select(EDITING + ' .sched-unit', 'months');
         assert.strictEqual(await everyShown(), true, 'picking months shows it again');
         await page.select(EDITING + ' .sched-unit', 'weeks');

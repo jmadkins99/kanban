@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=32"></script>
+  <script src="js/accentColor.js?v=33"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=32">
+  <link rel="stylesheet" href="css/kanban.css?v=33">
 
 </head>
 <body>
@@ -183,6 +183,7 @@
 			<div class=card-schedule><span class=sched-every-part>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many"></span>
 				<select class=sched-unit aria-label="Daily, days, weeks or months"><option value=daily>daily</option><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
 				starting <input type=date class=sched-start aria-label="Starting"></div>
+			<div class=card-week role=group aria-label="Schedule days"><button type=button aria-pressed=true>Mon</button><button type=button aria-pressed=true>Tue</button><button type=button aria-pressed=true>Wed</button><button type=button aria-pressed=true>Thu</button><button type=button aria-pressed=true>Fri</button><button type=button aria-pressed=true>Sat</button><button type=button aria-pressed=true>Sun</button></div>
 			<div class=card-checklist><label><input type=checkbox class=checklist-on> Add checklist</label>
 				<textarea class=checklist-text rows=1 spellcheck=false aria-label="Checklist, one Step per line"></textarea></div>
 			<div class=card-due>Due <input type=date class=due-date aria-label="Due date"></div>
@@ -241,15 +242,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=32"></script>
+<script src="extras/jquery-3.6.0.min.js?v=33"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=32"></script>
-<script src="js/schedule.js?v=32"></script>
-<script src="js/due.js?v=32"></script>
-<script src="js/checklist.js?v=32"></script>
-<script src="js/group.js?v=32"></script>
-<script src="js/playdeck.js?v=32"></script>
-<script src="js/autotrace.js?v=32"></script>
+<script src="js/priority.js?v=33"></script>
+<script src="js/schedule.js?v=33"></script>
+<script src="js/due.js?v=33"></script>
+<script src="js/checklist.js?v=33"></script>
+<script src="js/group.js?v=33"></script>
+<script src="js/playdeck.js?v=33"></script>
+<script src="js/autotrace.js?v=33"></script>
 
 <script type="text/javascript">
 
@@ -2602,6 +2603,19 @@
 		$card.toggleClass('due-on', on);
 	}
 
+	// The week strip: a tap toggles a Schedule day, except the last one left.
+	// Pressing a segment keeps the focus where it is, like the Priority buttons.
+	$('.wrap').on('mousedown', '.board .card-week button', function(ev){
+		ev.preventDefault();
+	});
+
+	$('.wrap').on('click', '.board .card-week button', function(){
+		var $on = $(this).parent().children('[aria-pressed=true]');
+		if ($on.length == 1 && $on[0] == this)
+			return;
+		$(this).attr('aria-pressed', $(this).attr('aria-pressed') != 'true');
+	});
+
 	$('.wrap').on('change', '.board .sched-unit', function(){
 		$(this).closest('.card-schedule').toggleClass('sched-daily', this.value == 'daily');
 	});
@@ -4174,11 +4188,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=32"></script>
-<script src="js/celebrate.js?v=32"></script>
-<script src="js/ranks.js?v=32"></script>
-<script src="js/levelup.js?v=32"></script>
-<script src="js/xp.js?v=32"></script>
-<script src="js/sync.js?v=32"></script>
+<script src="js/cardmenu.js?v=33"></script>
+<script src="js/celebrate.js?v=33"></script>
+<script src="js/ranks.js?v=33"></script>
+<script src="js/levelup.js?v=33"></script>
+<script src="js/xp.js?v=33"></script>
+<script src="js/sync.js?v=33"></script>
 
 </html>
