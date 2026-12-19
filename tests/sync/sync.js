@@ -573,6 +573,33 @@ scenario('recurring', 2, async () => {
     }), ['rgb(255, 86, 48)', 0], 'B shows it Late: a red icon, at the top of its List');
 });
 
+scenario('daily late unchanged', 2, async () => {
+    await freshBoard('daily from A');
+    // A Late daily Card saved on A and arrived on B has its Schedule's keys in
+    // sync's order; opening its editor on B and leaving it unchanged keeps it
+    // Late with its Due date, since the Schedule isn't taken for a change.
+    await a.page.evaluate(() => {
+        const $c = $('.wrap .board .card').filter((_, c) => getText($(c).find('.text')) == 'daily from A');
+        const d = Due.edited(cardMeta($c), dueWhere($c), dueMoment(),
+            { priority: 'recurring', schedule: Schedule.make(1, 'daily', Schedule.today()), due: null, isNew: false, on: Schedule.today() });
+        setPriority($c, 'recurring');
+        applyDue($c, d);
+        cardMeta($c).due = '2000-01-03';
+        saveBoard();
+    });
+    const dailyOn = (page) => page.evaluate(() => {
+        for (const l of NB.board.lists) for (const n of l.notes) if (n.text == 'daily from A') return [n.schedule && n.schedule.unit, n.due];
+    });
+    await waitFor(b.page, () => NB.board.lists.some((l) => l.notes.some((n) => n.text == 'daily from A' && n.due == '2000-01-03')));
+    assert.deepStrictEqual(await dailyOn(b.page), ['daily', '2000-01-03'], 'B has the daily Schedule, Late');
+    await b.page.setViewport({ width: 1280, height: 1000 });
+    const card = '.wrap .board .list:nth-child(1) .card:nth-child(1)';
+    await editCard(b.page, card);
+    await clickAway(b.page);
+    assert.deepStrictEqual(await dailyOn(b.page), ['daily', '2000-01-03'], 'opened and left unchanged, it keeps its Due date');
+    assert.ok(await b.page.evaluate(() => $('.wrap .board .card').filter((_, c) => getText($(c).find('.text')) == 'daily from A').hasClass('late')), 'and stays Late');
+});
+
 scenario('board fresh', 1, async () => {
     await freshBoard();
     // Auto-submit waits for the cloud's board when signed in; that wait ends.
