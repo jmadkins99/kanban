@@ -11,7 +11,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pickPriority, editCard } = require('../lib');
+const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pickPriority, editCard, setClock } = require('../lib');
 
 (async () => {
     // The page's clock reads Wednesday 2028-02-23, 10:00 local time.
@@ -181,6 +181,65 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
         await edit('stretch');
         assert.deepStrictEqual(await page.evaluate((s) => [$(s).find('.sched-unit').val(), $(s).find('.sched-start').val()], EDITING), ['daily', '2028-02-20'], 'reopening shows daily picked');
         assert.strictEqual(await everyShown(), false, 'with "Every [N]" hidden');
+        await clickAway();
+
+        // The week strip is saved with the Schedule: Mon to Thu, saved on a Saturday.
+        await setClock(page, '2028-02-26 10:00');
+        await addCard(TODO, 'standup');
+        await pick('Recurring');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        await page.$eval(EDITING + ' .sched-start', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, '2028-02-20');
+        for (const i of [4, 5, 6]) await tap(i);
+        await clickAway();
+        const MON_THU = [true, true, true, true, false, false, false];
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.days, n.due], [MON_THU, '2028-02-28'], 'the strip is saved as the Schedule days, due on the next one');
+        assert.strictEqual(await where('standup'), BACKLOG, 'a Mon to Thu routine saved on a Saturday waits in Backlog');
+        assert.match(await slot('standup'), NEXT('(Feb 28|28 Feb)'), 'showing "Next: <Monday>"');
+        await edit('standup');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,false,false', 'reopening shows Mon to Thu highlighted');
+        await clickAway();
+        await app.reload();
+        await sleep(500);
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.days, n.due], [MON_THU, '2028-02-28'], 'the Schedule days survive a reload');
+        await edit('standup');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,false,false', 'and the reloaded Card editor shows them');
+        await clickAway();
+        const weekFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kanban-')), 'week.nbx');
+        fs.writeFileSync(weekFile, await page.evaluate(() => decodeURIComponent(exportBoard().blob.replace(/^data:[^,]*,/, ''))));
+        await edit('standup');
+        await tap(4);
+        await clickAway();
+        assert.strictEqual((await saved('standup')).schedule.days[4], true, 'Friday is a Schedule day for now');
+        await (await page.$('.config .imp-board-select')).uploadFile(weekFile);
+        await page.waitForFunction(() => NB.board.lists.some((l) => l.notes.some((n) => n.text == 'standup' && n.schedule.days[4] === false)));
+        assert.deepStrictEqual((await saved('standup')).schedule.days, MON_THU, 'the Schedule days survive an export and import');
+        await edit('standup');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,false,false', 'and the imported Card editor shows them');
+        await clickAway();
+
+        // Highlighting Saturday on a Friday moves the Monday Due date to Saturday.
+        await setClock(page, '2028-02-25 10:00');
+        await edit('standup');
+        await tap(5);
+        await clickAway();
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.days[5], n.due], [true, '2028-02-26'], 'highlighting Saturday moves the Due date to Saturday');
+        assert.match(await slot('standup'), NEXT('(Feb 26|26 Feb)'), 'and "Next:" follows');
+
+        // A new start date moves it to the first Schedule day on or after it.
+        await edit('standup');
+        await page.$eval(EDITING + ' .sched-start', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, '2028-03-05');
+        await clickAway();
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.start, n.due], ['2028-03-05', '2028-03-06'], 'a new start date moves the Due date to the first Schedule day on or after it');
+
+        // A Card that wasn't daily starts the strip with all seven days.
+        await edit('pay rent');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,true,true,true', 'a Card that was not daily starts with all seven days');
+        await page.select(EDITING + ' .sched-unit', 'weeks');
         await clickAway();
 
         // A saved Low Card in the Card editor has no Schedule line.
