@@ -1,6 +1,7 @@
 /* A Recurring Card's Schedule and Due date, stored on the Card as
  *   schedule: { every: N, start: 'YYYY-MM-DD', unit: 'days' | 'weeks' | 'months' }
- *          or { unit: 'daily', start: 'YYYY-MM-DD', days: [mon … sun] }  booleans, at least one true
+ *          or { days: [mon … sun], start: 'YYYY-MM-DD', unit: 'daily' }  booleans, at least one true
+ *   (keys in alphabetical order, as sync stores them: Due.edited compares them as JSON)
  *   due:      'YYYY-MM-DD', the next Schedule date
  * Days are local calendar dates written as 'YYYY-MM-DD'.
  *
@@ -116,9 +117,9 @@
     {
       var ok = Array.isArray(days) && days.length == 7 && days.some(function (d) { return d === true; });
       return {
-        unit:  'daily',
+        days:  ok ? days.map(function (d) { return d === true; }) : ALL_DAYS.slice(),
         start: start,
-        days:  ok ? days.map(function (d) { return d === true; }) : ALL_DAYS.slice()
+        unit:  'daily'
       };
     }
 

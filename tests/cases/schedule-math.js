@@ -1,7 +1,8 @@
 // A Recurring Card's Schedule follows the calendar: every N days, weeks or
 // months from its start date, each occurrence counted from the start rather
 // than from the one before. Weeks keep the start's weekday; months keep its
-// day of the month, clamped to shorter months and back in longer ones.
+// day of the month, clamped to shorter months and back in longer ones. A daily
+// Schedule, {unit:'daily', start, days:[mon..sun]}, falls on its Schedule days.
 // The math is called inside the loaded page, with the clock faked before load.
 const assert = require('assert');
 const { openApp, sleep, fakeClock } = require('../lib');

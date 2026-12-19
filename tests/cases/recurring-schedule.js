@@ -1,6 +1,7 @@
 // A Recurring Card has a Schedule and a Due date. Picking Recurring in edit
 // mode shows "Every [N] [days / weeks / months] starting [date]"; other
-// Priorities hide it. What saving decides (the Due date, whether it waits in
+// Priorities hide it. A daily Schedule, {unit:'daily', start, days:[mon..sun]},
+// replaces "Every [N]" with the week strip. What saving decides (the Due date, whether it waits in
 // Backlog) is the Due date module's, in due-date-rules.js; here, the Card
 // editor's save applies it: due later, a Card moves to Backlog (found by
 // name, or the first List) and shows "Next: <date>"; a Card in Done keeps its
@@ -318,6 +319,23 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
         await app.reload();
         await sleep(500);
         assert.strictEqual(await where('oil hinges'), 0, 'at the Auto-submit it goes back to wait (no Backlog: the first List)');
+
+        // A synced board stores a Schedule's keys alphabetically; opening and leaving a Late daily Card without a change leaves it Late.
+        await addCard(TODO, 'late standup');
+        await pick('Recurring');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        await clickAway();
+        await page.evaluate(() => {
+            const n = NB.board.lists.flatMap((l) => l.notes).find((x) => x.text == 'late standup');
+            n.schedule = { days: n.schedule.days, start: n.schedule.start, unit: 'daily' };
+            n.due = '2028-02-20';
+            NB.storage.saveBoard(NB.board);
+        });
+        await app.reload();
+        await sleep(500);
+        await edit('late standup');
+        await clickAway();
+        assert.strictEqual((await saved('late standup')).due, '2028-02-20', 'a daily Schedule saved with the synced key order, unchanged, stays Late with its Due date');
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
