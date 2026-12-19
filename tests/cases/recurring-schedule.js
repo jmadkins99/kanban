@@ -123,6 +123,10 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
         assert.strictEqual((await strip()).pressed, 'true,false,false,false,false,false,false', 'all but one unhighlighted');
         await tap(0);
         assert.strictEqual((await strip()).pressed, 'true,false,false,false,false,false,false', 'the last highlighted segment ignores a tap');
+        await pick('Medium');
+        assert.strictEqual((await strip()).shown, false, 'another Priority hides the week strip even with daily picked');
+        await pick('Recurring');
+        assert.strictEqual((await strip()).shown, true, 'and Recurring shows it again');
         await page.select(EDITING + ' .sched-unit', 'months');
         assert.strictEqual((await strip()).shown, false, 'picking months hides the week strip');
         await page.select(EDITING + ' .sched-unit', 'daily');
