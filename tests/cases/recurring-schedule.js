@@ -230,11 +230,10 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
 
         // A new start date moves it to the first Schedule day on or after it.
         await edit('standup');
-        await tap(5);
-        await page.$eval(EDITING + ' .sched-start', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, '2028-03-03');
+        await page.$eval(EDITING + ' .sched-start', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, '2028-03-05');
         await clickAway();
         n = await saved('standup');
-        assert.deepStrictEqual([n.schedule.start, n.due], ['2028-03-03', '2028-03-06'], 'a new start date moves the Due date to the first Schedule day on or after it');
+        assert.deepStrictEqual([n.schedule.start, n.due], ['2028-03-05', '2028-03-06'], 'a new start date moves the Due date to the first Schedule day on or after it');
 
         // A Card that wasn't daily starts the strip with all seven days.
         await edit('pay rent');
