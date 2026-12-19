@@ -1502,6 +1502,10 @@ button {
 	box-sizing: border-box;
 }
 
+.board .card .card-schedule.sched-daily .sched-every-part {
+	display: none;
+}
+
 .board .card .card-schedule .sched-every {
 	width: calc(42px * var(--ui));
 }

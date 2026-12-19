@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=31"></script>
+  <script src="js/accentColor.js?v=32"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=31">
+  <link rel="stylesheet" href="css/kanban.css?v=32">
 
 </head>
 <body>
@@ -180,8 +180,8 @@
 			<div class=prio-pick role=radiogroup aria-label=Priority></div>
 			<div class=text> </div>
 			<textarea class=edit spellcheck=false></textarea>
-			<div class=card-schedule>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many">
-				<select class=sched-unit aria-label="Days, weeks or months"><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
+			<div class=card-schedule><span class=sched-every-part>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many"></span>
+				<select class=sched-unit aria-label="Daily, days, weeks or months"><option value=daily>daily</option><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
 				starting <input type=date class=sched-start aria-label="Starting"></div>
 			<div class=card-checklist><label><input type=checkbox class=checklist-on> Add checklist</label>
 				<textarea class=checklist-text rows=1 spellcheck=false aria-label="Checklist, one Step per line"></textarea></div>
@@ -241,15 +241,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=31"></script>
+<script src="extras/jquery-3.6.0.min.js?v=32"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=31"></script>
-<script src="js/schedule.js?v=31"></script>
-<script src="js/due.js?v=31"></script>
-<script src="js/checklist.js?v=31"></script>
-<script src="js/group.js?v=31"></script>
-<script src="js/playdeck.js?v=31"></script>
-<script src="js/autotrace.js?v=31"></script>
+<script src="js/priority.js?v=32"></script>
+<script src="js/schedule.js?v=32"></script>
+<script src="js/due.js?v=32"></script>
+<script src="js/checklist.js?v=32"></script>
+<script src="js/group.js?v=32"></script>
+<script src="js/playdeck.js?v=32"></script>
+<script src="js/autotrace.js?v=32"></script>
 
 <script type="text/javascript">
 
@@ -2546,11 +2546,12 @@
 		if (on && ! $card.hasClass('sched-on'))
 		{
 			var s = cardMeta($card).schedule || Schedule.make(1, 'weeks', Schedule.today());
-			$card.find('.sched-every').val(s.every);
+			$card.find('.sched-every').val(s.every || 1);
 			$card.find('.sched-unit').val(s.unit);
 			$card.find('.sched-start').val(s.start);
 		}
 		$card.toggleClass('sched-on', on);
+		$line.toggleClass('sched-daily', $card.find('.sched-unit').val() == 'daily');
 	}
 
 	// The Card editor's "Add checklist", shown with the Schedule line while
@@ -2600,6 +2601,10 @@
 		}
 		$card.toggleClass('due-on', on);
 	}
+
+	$('.wrap').on('change', '.board .sched-unit', function(){
+		$(this).closest('.card-schedule').toggleClass('sched-daily', this.value == 'daily');
+	});
 
 	// The Schedule as filled in on the line.
 	function scheduleLine($card)
@@ -4169,11 +4174,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=31"></script>
-<script src="js/celebrate.js?v=31"></script>
-<script src="js/ranks.js?v=31"></script>
-<script src="js/levelup.js?v=31"></script>
-<script src="js/xp.js?v=31"></script>
-<script src="js/sync.js?v=31"></script>
+<script src="js/cardmenu.js?v=32"></script>
+<script src="js/celebrate.js?v=32"></script>
+<script src="js/ranks.js?v=32"></script>
+<script src="js/levelup.js?v=32"></script>
+<script src="js/xp.js?v=32"></script>
+<script src="js/sync.js?v=32"></script>
 
 </html>
