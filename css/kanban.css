@@ -1596,7 +1596,8 @@ button {
 	font-size: 16px;
 	line-height: 1.4;
 	resize: none;
-	overflow: hidden;
+	overflow-y: auto;
+	max-height: 35vh;
 }
 
 .board .card.in-editor.check-on .checklist-text {
