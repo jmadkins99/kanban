@@ -27,7 +27,8 @@
  *
  * PlayDeck.landing(index, remaining)  where the deck shows once the Card at
  *   index has been finished and left, with remaining Cards left in WIP: the
- *   first Card, wherever the finished one was, or 'closed' when none are left.
+ *   same position (now the Card that was after it), the last one if the
+ *   finished Card was the last, or 'closed' when none are left.
  */
 (function () {
   var SIDE_FRACTION = 0.18, VERTICAL_PX = 58, FLICK_SPEED = 0.45, FLICK_MIN = 22;
@@ -54,7 +55,7 @@
 
   function landing(index, remaining) {
     if (remaining <= 0) return 'closed';
-    return 0;
+    return index < remaining ? index : remaining - 1;
   }
 
   window.PlayDeck = { gesture: gesture, landing: landing };

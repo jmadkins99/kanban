@@ -58,9 +58,9 @@ const ROWS = [
 
 // Landing: [what it shows, finished position, Cards left after it left, expected]
 const LANDING = [
-    ['from the middle: the first Card', 2, 4, 0],
-    ['from the first of several: the first Card', 0, 2, 0],
-    ['from the last position: the first Card', 4, 4, 0],
+    ['from the middle: the same position, now the Card that was after', 2, 4, 2],
+    ['from the first of several: the same position', 0, 2, 0],
+    ['from the last position: the previous one', 4, 4, 3],
     ['from the last of two: the first', 1, 1, 0],
     ['the only Card: closed', 0, 0, 'closed'],
 ];
