@@ -1557,7 +1557,7 @@ button {
 
 /* @section Card editor: Checklist box */
 /* "Add checklist" under the Schedule line, and its box of one Step per line,
-   which grows with its lines. */
+   which grows with its lines up to 35vh, then scrolls. */
 .board .card.in-editor.sched-on .card-checklist {
 	order: 3;
 	display: flex;
@@ -1596,7 +1596,8 @@ button {
 	font-size: 16px;
 	line-height: 1.4;
 	resize: none;
-	overflow: hidden;
+	overflow-y: auto;
+	max-height: 35vh;
 }
 
 .board .card.in-editor.check-on .checklist-text {
@@ -1645,6 +1646,11 @@ button {
 	cursor: default;
 	user-select: text;
 	-webkit-user-select: text;
+}
+
+/* Taller than the screen, the editor scrolls: its parts keep their size. */
+.board .card.in-editor > * {
+	flex-shrink: 0;
 }
 
 .board .card.in-editor .card-prio {
@@ -2251,11 +2257,4 @@ button {
 
 .pd-sl-current .pd-sl-num {
 	color: var(--accent-pale);
-}
-
-.pd-sl-hint {
-	padding: 18px 8px 4px;
-	text-align: center;
-	font-size: 12px;
-	color: #8a8aa0;
 }
