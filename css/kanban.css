@@ -2257,10 +2257,3 @@ button {
 .pd-sl-current .pd-sl-num {
 	color: var(--accent-pale);
 }
-
-.pd-sl-hint {
-	padding: 18px 8px 4px;
-	text-align: center;
-	font-size: 12px;
-	color: #8a8aa0;
-}

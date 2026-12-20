@@ -127,16 +127,10 @@ const LISTS = [
         assert.ok(await sheet(), 'the sheet is still open');
         assert.deepStrictEqual(await checklist(), STEPS, 'the Checklist is unchanged');
 
-        // A tap on the hint puts the caret at the end of the current Step.
-        await tapAt('.pd-sl-hint');
-        e = await box();
-        assert.ok(e.editing, 'a tap on the hint enters edit mode');
-        assert.strictEqual(e.caret, STEPS.slice(0, 12).join('\n').length, 'the caret is at the end of Step 12');
-        await page.click('.pd-sl-cancel');
-        await sleep(100);
+        // A tap that isn't on a Step puts the caret at the end of the current Step.
         await page.evaluate(() => { $('.pd-sl-read')[0].scrollTop = 0; });
         await tapAt('.pd-sl-head');
-        assert.strictEqual((await box()).caret, STEPS.slice(0, 12).join('\n').length, 'a tap on the header too');
+        assert.strictEqual((await box()).caret, STEPS.slice(0, 12).join('\n').length, 'a tap on the header puts it there');
 
         // Save with no change closes the sheet and keeps Step 12.
         await page.click('.pd-sl-save');
