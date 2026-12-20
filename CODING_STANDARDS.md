@@ -34,6 +34,13 @@ When a rule moves into a module with its own table of rows (for example
   elsewhere would rework it and send it again, without end (#90).
   `bash sync/skew.sh <commit>` runs a change against an older commit.
 
+## Tests: gesture fixes
+
+- A fix to a Play deck or Step list gesture is tested with at least one touch
+  drag (`touchDrag` in `tests/lib.js`), not only `page.mouse`. Each touch is a
+  new pointer with its own id, while the mouse's is always 1, so a drag left
+  hanging matches the next mouse drag and the case passes on the bug (#221).
+
 ## Module headers
 
 A `js/*.js` module opens with a header comment that is its contract: the
