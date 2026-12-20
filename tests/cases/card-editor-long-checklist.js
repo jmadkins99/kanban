@@ -21,12 +21,16 @@ const { openApp, sleep, editCard } = require('../lib');
         await editCard(page, card);
         const sizes = await page.evaluate(() => {
             const h = (s) => document.querySelector('.card.in-editor ' + s).getBoundingClientRect().height;
-            const ed = document.querySelector('.card.in-editor');
-            return { week: h('.card-week'), del: h('.card-del'), taller: ed.scrollHeight > ed.clientHeight };
+            const box = document.querySelector('.card.in-editor .checklist-text');
+            return { box: box.getBoundingClientRect().height, boxScrolls: box.scrollHeight > box.clientHeight, vh: innerHeight, week: h('.card-week'), del: h('.card-del') };
         });
-        assert.ok(sizes.taller, 'the editor is taller than the screen, so it scrolls');
         assert.strictEqual(sizes.week, 44 + 2, 'the week strip keeps its 44px buttons and 1px borders: ' + sizes.week);
         assert.strictEqual(sizes.del, 48, 'Delete keeps its 48px: ' + sizes.del);
+        assert.ok(sizes.box <= sizes.vh * 0.35 + 0.5, 'the Checklist box stops at 35% of the screen height (' + sizes.vh * 0.35 + 'px): ' + sizes.box);
+        assert.ok(sizes.boxScrolls, 'the Checklist box scrolls inside itself');
+        await page.mouse.click(5, sizes.vh - 5);
+        await page.waitForFunction((sel) => !$(sel).hasClass('editing'), { timeout: 5000 }, card)
+            .catch(() => { throw new Error('a tap on the dimmed board below the editor closes it'); });
         console.log('PASS');
     } finally {
         await app.close();
