@@ -267,6 +267,21 @@ const setPriority = async (page, card, priority) => {
     await clickAway(page);
 };
 
+// A touch drag from (x, y) by (dx, dy) in 6 moves, through CDP, so each one
+// is a new touch pointer with its own id. The mouse always has pointer id 1,
+// so a drag that never heard its release would match the next mouse drag
+// and hide the bug; gesture fixes are tested with this. dx = dy = 0 is a tap.
+const touchDrag = async (page, x, y, dx, dy) => {
+    const cdp = await page.createCDPSession();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 6 && (dx || dy); i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }] });
+        await sleep(20);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+};
+
 // Taps the way an iPhone does, which Chrome's touch emulation doesn't: iOS
 // keeps :hover on the last element tapped until the next tap, even when the
 // page changes under it, and each tap first moves :hover to its target. If
@@ -305,4 +320,4 @@ const iosTapper = async (page) => {
     };
 };
 
-module.exports = { pinnedSdkFallbacks, WAIT_MS, launch, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper };
+module.exports = { pinnedSdkFallbacks, WAIT_MS, launch, openApp, token, settle, moveCard, sleep, fakeClock, setClock, advanceClock, wake, seedBoard, clickAway, pickPriority, editCard, setPriority, iosTapper, touchDrag };

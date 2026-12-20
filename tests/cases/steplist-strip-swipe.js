@@ -4,7 +4,7 @@
 // edit mode a drag from the strip leaves the sheet and the typed text as they
 // were. The sheet has no hint line, and deck swipes work after it closes.
 const assert = require('assert');
-const { openApp, sleep, fakeClock, seedBoard } = require('../lib');
+const { openApp, sleep, fakeClock, seedBoard, touchDrag } = require('../lib');
 
 const since = new Date(2028, 10, 15, 8).getTime();
 const SCHEDULE = { every: 1, start: '2028-11-01', unit: 'weeks' };
@@ -37,12 +37,9 @@ const LISTS = [
         await page.mouse.up();
         await sleep(600);
     };
-    const cdp = await page.createCDPSession();
     const touchAt = async (fromStrip, dx, dy) => {
         const [x, y] = await page.evaluate((strip) => { const r = $('.pd-stage')[0].getBoundingClientRect(); return [strip ? r.right - 14 : r.left + r.width / 2, r.top + 200]; }, fromStrip);
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-        for (let i = 1; i <= 6 && (dx || dy); i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }] }); await sleep(20); }
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await touchDrag(page, x, y, dx, dy);
         await sleep(600);
     };
     const open = () => page.evaluate(() => $('.pd-steplist').length > 0);
