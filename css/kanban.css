@@ -1647,6 +1647,11 @@ button {
 	-webkit-user-select: text;
 }
 
+/* Taller than the screen, the editor scrolls: its parts keep their size. */
+.board .card.in-editor > * {
+	flex-shrink: 0;
+}
+
 .board .card.in-editor .card-prio {
 	display: none;
 }
