@@ -45,12 +45,11 @@ The WIP List shown full screen one Card at a time, in the List's usual
 order, swiped through so its work is taken one piece at a time. Swiping
 sideways moves between Cards, swiping up offers to move the Card to Done, and
 swiping down offers to close the deck. It opens from the play button beside
-the WIP List's title, starting on the List's top Card. After it finishes a
-Card it shows the List's top Card, unless a sideways swipe moved on first, and
-it closes by itself when WIP empties. On a Card with a Checklist, swiping up opens its Step card
+the WIP List's title, starting on the List's top Card, returns to the top
+Card after each Card it finishes, and closes by itself when WIP empties. On a Card with a Checklist, swiping up opens its Step card
 instead, and the Card has no DONE. Reopening the app on a device where the
 deck was left open returns to it: on the same Step card, or else on the Card
-at the same place in WIP, or the last Card if WIP got shorter.
+at the same place in WIP.
 _Avoid_: Focus, play mode, swipe view
 
 **Step card**:

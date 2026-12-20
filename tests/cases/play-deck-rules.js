@@ -56,11 +56,13 @@ const ROWS = [
     ['exit works on the first Card', drag({ ...Y, dy: 100, index: 0 }), 'exit'],
 ];
 
-// Landing: [what it shows, Cards left after the finished one left, expected]
+// Landing: [what it shows, finished position, Cards left after it left, expected]
 const LANDING = [
-    ['several left: the first Card', 4, 0],
-    ['one left: it', 1, 0],
-    ['none left: closed', 0, 'closed'],
+    ['from the middle: the first Card', 2, 4, 0],
+    ['from the first of several: the first Card', 0, 2, 0],
+    ['from the last position: the first Card', 4, 4, 0],
+    ['from the last of two: the first', 1, 1, 0],
+    ['the only Card: closed', 0, 0, 'closed'],
 ];
 
 (async () => {
@@ -74,8 +76,8 @@ const LANDING = [
             assert.strictEqual(got, expected, label);
         }
 
-        for (const [label, remaining, expected] of LANDING) {
-            const got = await page.evaluate((n) => PlayDeck.landing(n), remaining);
+        for (const [label, index, remaining, expected] of LANDING) {
+            const got = await page.evaluate((i, n) => PlayDeck.landing(i, n), index, remaining);
             assert.strictEqual(got, expected, label);
         }
 

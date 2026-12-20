@@ -3222,7 +3222,7 @@
 
 	// DONE: the shown Card goes to Done as the board's Card menu sends it,
 	// celebrated on the deck's Card; after the celebration the deck lands on
-	// PlayDeck.landing's position in WIP's current order, or closes when WIP is empty. The celebration is
+	// PlayDeck.landing's position, or closes when WIP is empty. The celebration is
 	// marked first, so nothing redraws the finished Card as its neighbour, and a
 	// drag in flight is dropped, so it can't act on what lands.
 	function donePlayDeckCard()
@@ -3242,8 +3242,7 @@
 		d.cards.splice(d.index, 1);
 		d.landTimer = setTimeout(function(){
 			d.celebrating = false;
-			d.cards = $(d.list).find('.card').toArray(); // WIP's order now, which finishing (a Group) or a Card going Late can change
-			var to = PlayDeck.landing(d.cards.length);
+			var to = PlayDeck.landing(d.index, d.cards.length);
 			if (to == 'closed')
 				return pdProgress({ type: 'closed' }), closePlayDeck();
 			pdCancelDrag();
