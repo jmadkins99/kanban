@@ -3052,8 +3052,8 @@
 	 *	it is open (playDeck.stepList) the stage ignores all other drags.
 	 *	A drag's release is heard on the stage, not the sheet: iOS sends a strip
 	 *	tap's pointerup to the strip, as the sheet's capture only takes once the
-	 *	pointer moves. And a new first pointer replaces a drag that never heard its
-	 *	release, so a lost pointerup can't leave the sheet deaf to swipes.
+	 *	pointer moves. And every primary pointerdown starts a new drag, replacing
+	 *	any drag still held, so a lost pointerup can't leave the sheet deaf to swipes.
 	 */
 	var PD_LIST_CLOSE_PX = 60, PD_LIST_TAP_PX = 10;
 	var pdListDrag = null;
