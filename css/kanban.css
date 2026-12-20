@@ -1557,7 +1557,7 @@ button {
 
 /* @section Card editor: Checklist box */
 /* "Add checklist" under the Schedule line, and its box of one Step per line,
-   which grows with its lines. */
+   which grows with its lines up to 35vh, then scrolls. */
 .board .card.in-editor.sched-on .card-checklist {
 	order: 3;
 	display: flex;

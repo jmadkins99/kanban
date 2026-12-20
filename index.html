@@ -3097,7 +3097,7 @@
 		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, row: $(ev.target).closest('.pd-sl-step').index('.pd-sl-step') };
 	});
 
-	// A drag that starts on the strip: the sheet captures it, so it ends in the handlers above.
+	// A drag that starts on the strip: the sheet captures it, so it ends in the handlers below.
 	function startStripDrag(ev)
 	{
 		var list = playDeck.stepList;
@@ -3210,7 +3210,8 @@
 		return false;
 	});
 
-	// Opening the app: back into the Play deck where it was left open, on the Step
+	// Opening the app, and openBoard's redraw while the deck was open (the cloud's
+	// board landing): back into the Play deck where it was left open, on the Step
 	// card or the Card at its place in WIP, as Checklist.resume decides; otherwise
 	// the board as usual.
 	function resumePlayDeck()

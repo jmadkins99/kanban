@@ -82,12 +82,20 @@ const LISTS = [
 
         await page.evaluate(() => history.back());
         await page.waitForFunction(() => !$('.play-deck-layer').length);
+        await page.waitForFunction((i) => navigation.currentEntry.index === i, {}, before);
         assert.strictEqual(await entry(), before, 'Back after a landing closes the deck with one press, on the same page');
         assert.strictEqual(await where(), 'board', 'and shows the board');
 
         await openDeck();
+        await side(-1);
+        await side(-1);
+        assert.ok((await where()).startsWith('routine:'), 'the deck is on the last Card: ' + await where());
+        await land((b) => { b.lists[2].notes.pop(); });
+        await sleep(200);
+        assert.strictEqual(await where(), 'second: face', 'the last Card gone from WIP: the deck is held to the new last Card');
         await land((b) => { b.lists[2].notes = []; });
         await page.waitForFunction(() => !$('.play-deck-layer').length);
+        await page.waitForFunction((i) => navigation.currentEntry.index === i, {}, before);
         assert.strictEqual(await entry(), before, 'WIP left empty: the deck closes and takes its entry');
         await reload();
         assert.strictEqual(await where(), 'board', 'and the next reload opens the board');
