@@ -43,7 +43,7 @@ jobs:
   #   verdict line, sync.sh's lock, a failed app open and the board-shown
   #   reload. The runner itself is tested in the kit.
   kit:
-    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.1
+    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.6.0
     with:
       shards: '[1,2,3,4]'
       cache-bust: false

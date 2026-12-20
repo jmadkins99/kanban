@@ -36,20 +36,27 @@ cloud's, a back-forward cache restore); `js/autotrace.js` documents each one.
 ## Screenshot tool
 
 When the web-app playbook's screenshot check applies, take the shots with
-`tests/shots.js` at phone (390×844) and desktop (1280×800) sizes:
+`tests/tools/screens.js`, kanban's hook for web-test-kit's screenshot core:
 
 ```bash
-node tests/shots.js <seed-board.json> <out-dir> [--clock "YYYY-MM-DD HH:MM"] [--lists 2,3] [--sizes desktop,half,phone] [--deck <n> | --steplist <n>]
+node tests/tools/screens.js <out-dir> <screens-module>
 ```
 
-The seed file holds the board's `{ title, lists }` as `seedBoard` takes it. It
-writes a desktop shot of the whole board and one phone shot per
-List (the phone shows one List per screen), `--lists` picking Lists by
-position from 1, and prints each path. `--sizes` adds `half` (640×800), and
-`--deck <n>` shoots List n's Play deck (open, DONE and EXIT revealed) instead
-of the board, and `--steplist <n>` its first Card's Step list (read, then edit
-after a tap on a Step; the seed's `progress` field holds the Checklist's
-progress, see the header of `tests/shots.js`).
+A screens module, kept in `tests/tools/screens/`, lists the screens to shoot
+and the board to seed, and each screen is shot at phone (390×844, 2×) and
+desktop (1280×900) sizes unless it names its own `sizes`. Files are named
+`NN-<name>-<size>.png` and each path is printed; a page error fails the run.
+`tests/tools/screens/board.js` shoots the whole board at desktop size and one
+phone shot per List. For a check's own board, write a module beside it that
+calls `boardScreens({ board, clock })` with that board and, if the date
+matters, a frozen local time; the seed's fields are in the header of
+`tests/tools/screens.js`.
+
+When the check needs a screen that no module covers, write a screens module
+for it in `tests/tools/screens/` during the check and commit it with the
+change, so the next check can use it and no one-off script is needed. The Play
+deck and its Step list have no module yet: shoot them with `tests/shots.js`
+(`--deck <n>` and `--steplist <n>`, usage in its header).
 
 ## Tests
 
