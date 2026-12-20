@@ -2724,8 +2724,7 @@
 	 *	sits on <body>, outside .wrap, so the Card menu never attaches inside
 	 *	it. It holds only the board's Card elements it was opened on and the
 	 *	position shown, in memory, so DONE finishes the Card on screen even if
-	 *	the board reorders under it; landing after a finish reads WIP's Cards
-	 *	afresh. Any full board redraw closes it
+	 *	the board reorders under it. Any full board redraw closes it
 	 *	(openBoard). Back closes it, as it closes the Card editor. The rest of
 	 *	the page is inert while it's open, so Tab stays inside.
 	 */
@@ -3223,8 +3222,7 @@
 
 	// DONE: the shown Card goes to Done as the board's Card menu sends it,
 	// celebrated on the deck's Card; after the celebration the deck lands on
-	// PlayDeck.landing's position in WIP's current order, or closes when WIP is
-	// empty, unless a sideways swipe moved on first (movePlayDeck). The celebration is
+	// PlayDeck.landing's position in WIP's current order, or closes when WIP is empty. The celebration is
 	// marked first, so nothing redraws the finished Card as its neighbour, and a
 	// drag in flight is dropped, so it can't act on what lands.
 	function donePlayDeckCard()
