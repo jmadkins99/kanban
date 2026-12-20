@@ -4,7 +4,7 @@
 // place in WIP (a plain Card or a Checklist Card's face), or on the last Card
 // when WIP got shorter. Closed on the board or the Card editor, it opens the
 // board. EXIT and Back mean the next open shows the board, with the ticks kept,
-// and a board redraw that closes the deck (as a remote sync does) doesn't count
+// and a board redraw (as a remote sync does) doesn't count
 // as leaving. With the Step card's Card gone from WIP its progress is gone and
 // the deck reopens at its place. WIP emptied under the deck opens the board.
 // Checked on a phone and on a desktop screen.
@@ -138,9 +138,10 @@ const LISTS = [
             await openDeck('second');
             assert.strictEqual(await where(), 'second: clean house / Step 2 of 3', at('after Back the deck still resumes the Step'));
 
-            // A redraw that closes the deck (a remote sync's) is not leaving.
+            // A redraw (a remote sync's) is not leaving.
             await page.evaluate(() => openBoard(NB.board.id));
-            await page.waitForFunction(() => ! $('.play-deck-layer:visible').length);
+            await sleep(100);
+            assert.strictEqual(await where(), 'second: clean house / Step 2 of 3', at('the deck stays on the Step card through the redraw'));
             assert.strictEqual((await saved()).showing, 'second', at('the flag survives the redraw'));
             await reload();
             assert.strictEqual(await where(), 'second: clean house / Step 2 of 3', at('resumed after a redraw'));

@@ -1627,13 +1627,23 @@
 	//
 	function openBoard(board_id)
 	{
-		closePlayDeck(); // a full redraw, so the deck would show stale Cards
+		var deckOpen = !! playDeck;
+		closePlayDeck(deckOpen); // a full redraw, so the deck would show stale Cards
 		closeBoard(true);
 
 		NB.board = NB.storage.loadBoard(board_id, null);
 		NB.storage.setActiveBoard(board_id);
 
 		showBoard(true);
+
+		if (deckOpen)
+			resumePlayDeck(); // its place is still saved, so it reopens as after a reload
+		if (deckOpen && ! playDeck && playDeckHistory) // WIP is empty: the board shows, so its entry goes
+		{
+			playDeckHistory = false;
+			playDeckPops++;
+			history.back();
+		}
 	}
 
 	function reopenBoard(revision)
@@ -2724,8 +2734,9 @@
 	 *	sits on <body>, outside .wrap, so the Card menu never attaches inside
 	 *	it. It holds only the board's Card elements it was opened on and the
 	 *	position shown, in memory, so DONE finishes the Card on screen even if
-	 *	the board reorders under it. Any full board redraw closes it
-	 *	(openBoard). Back closes it, as it closes the Card editor. The rest of
+	 *	the board reorders under it. A full board redraw (openBoard, as when the
+	 *	cloud's board lands) reopens it where it was, as a reload does, or leaves
+	 *	the board when WIP is empty. Back closes it, as it closes the Card editor. The rest of
 	 *	the page is inert while it's open, so Tab stays inside.
 	 */
 	var PD_GAP = 14;            // px between neighbouring Cards on the rail, as --deck-gap in gym-tracker
@@ -2787,7 +2798,8 @@
 		}
 	}
 
-	function closePlayDeck()
+	// With `keepEntry`, its history entry stays for the caller to reuse or take back.
+	function closePlayDeck(keepEntry)
 	{
 		if (! playDeck)
 			return;
@@ -2797,7 +2809,7 @@
 		$('.play-deck-layer').remove();
 		pdCancelDrag();
 
-		if (playDeckHistory)
+		if (playDeckHistory && ! keepEntry)
 		{
 			playDeckHistory = false;
 			playDeckPops++;
