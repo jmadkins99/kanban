@@ -3050,6 +3050,10 @@
 	 *	and the list scrolls by dragging. The 28px strip of the Step card at its right
 	 *	closes it the same way (not in edit mode, and a tap there does nothing). While
 	 *	it is open (playDeck.stepList) the stage ignores all other drags.
+	 *	A drag's release is heard on the stage, not the sheet: iOS sends a strip
+	 *	tap's pointerup to the strip, as the sheet's capture only takes once the
+	 *	pointer moves. And every primary pointerdown starts a new drag, replacing
+	 *	any drag still held, so a lost pointerup can't leave the sheet deaf to swipes.
 	 */
 	var PD_LIST_CLOSE_PX = 60, PD_LIST_TAP_PX = 10;
 	var pdListDrag = null;
@@ -3091,7 +3095,7 @@
 
 	$('body').on('pointerdown', '.pd-steplist', function(e){
 		var ev = e.originalEvent;
-		if (this != playDeck.stepList || $(this).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary) // a closing sheet takes no gesture of its own
+		if (this != playDeck.stepList || $(this).hasClass('pd-sl-editing') || ! ev.isPrimary) // a closing sheet takes no gesture of its own
 			return;
 		this.setPointerCapture(ev.pointerId);
 		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, row: $(ev.target).closest('.pd-sl-step').index('.pd-sl-step') };
@@ -3101,13 +3105,13 @@
 	function startStripDrag(ev)
 	{
 		var list = playDeck.stepList;
-		if ($(list).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary)
+		if ($(list).hasClass('pd-sl-editing') || ! ev.isPrimary)
 			return;
 		list.setPointerCapture(ev.pointerId);
 		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, strip: true };
 	}
 
-	$('body').on('pointerup', '.pd-steplist', function(e){
+	$('body').on('pointerup', '.pd-stage', function(e){
 		var ev = e.originalEvent, g = pdListDrag;
 		if (! g || ev.pointerId != g.id)
 			return;
@@ -3119,7 +3123,7 @@
 			editStepList(g.row);
 	});
 
-	$('body').on('pointercancel', '.pd-steplist', function(e){
+	$('body').on('pointercancel', '.pd-stage', function(e){
 		if (pdListDrag && e.originalEvent.pointerId == pdListDrag.id)
 			pdListDrag = null;
 	});

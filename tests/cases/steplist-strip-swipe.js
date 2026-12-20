@@ -37,6 +37,14 @@ const LISTS = [
         await page.mouse.up();
         await sleep(600);
     };
+    const cdp = await page.createCDPSession();
+    const touchAt = async (fromStrip, dx, dy) => {
+        const [x, y] = await page.evaluate((strip) => { const r = $('.pd-stage')[0].getBoundingClientRect(); return [strip ? r.right - 14 : r.left + r.width / 2, r.top + 200]; }, fromStrip);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 6 && (dx || dy); i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }] }); await sleep(20); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await sleep(600);
+    };
     const open = () => page.evaluate(() => $('.pd-steplist').length > 0);
     const shown = () => page.evaluate(() => { const $s = $('.pd-active'); return $s.hasClass('pd-step-open') ? $s.find('.pd-step').text() : 'face'; });
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('nullboard.checklist.215')).recs.routine);
@@ -50,6 +58,17 @@ const LISTS = [
         await dragAt(true, 0, 0);
         assert.ok(await open(), 'a tap on the strip leaves it open');
         assert.strictEqual(await page.evaluate(() => $('.pd-steplist').hasClass('pd-sl-editing')), false, 'and does not edit');
+        // iOS sends a strip tap's pointerup to the strip, not to the sheet that
+        // captured it: the sheet must still close on the next left swipe. Touch,
+        // since each touch gets a new pointer id (the mouse's is always 1).
+        await page.evaluate(() => { $('.pd-steplist')[0].setPointerCapture = () => {}; });
+        await touchAt(true, 0, 0);
+        await page.evaluate(() => { delete $('.pd-steplist')[0].setPointerCapture; });
+        await touchAt(false, -160, 0);
+        assert.strictEqual(await open(), false, 'after a strip tap whose pointerup reached the strip, a left swipe on the sheet closes it');
+        await dragAt(false, 160, 0);
+        assert.ok(await open(), 'and it opens again');
+
         await dragAt(true, -40, 0);
         assert.ok(await open(), 'a short drag on the strip leaves it open');
         await dragAt(true, -30, 150);
