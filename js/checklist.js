@@ -28,23 +28,29 @@
  *   next up swipe would show) or 'finish' (up on the last Step: the Card goes
  *   to Done, rec null as its progress is gone; step is count)
  * Checklist.progress(state, action)  the progress kept on this device, as one
- *   state = { recs: { id: { ticked, open } }, showing } (null for none yet):
- *   a record per Checklist id, and showing, the id of the Card whose Step card
- *   the deck was showing, or null. action is
+ *   state = { recs: { id: { ticked, open } }, showing, place } (null for none yet):
+ *   a record per Checklist id; showing, the id of the Card whose Step card
+ *   the deck was showing, or null; and place, the deck's position in WIP while
+ *   it is open, or null. action is
  *     { type: 'swipe', id, dir, count }  Checklist.swipe on that Card's record
- *     { type: 'shown', id }  the deck landed on Card id (null: a Card with no Checklist)
+ *     { type: 'shown', id, at }  the deck landed on Card id at position at (id
+ *                                null: a Card with no Checklist)
  *     { type: 'done', id }   the Card entered Done
  *     { type: 'edited', id } the Card's Checklist was edited; id is the old one
- *     { type: 'closed' }     EXIT or Back
+ *     { type: 'closed' }     EXIT, Back, or WIP emptied under the deck
  *   → { state, view, step } (view and step only for a swipe, as swipe gives
  *   them). The state passed in is never changed. There is no date in it: it never
  *   expires by day.
  * Checklist.resume(state, ids)  what opening the app does about the saved
- *   progress, ids being the Checklist ids of the Cards now in WIP
- *   → { id, state }: id is the Card to reopen the Play deck on (the one whose
- *   Step card the deck was showing, if it is still in WIP), or null to open the
- *   board; state is the progress to keep, which drops that Card's record and the
- *   showing flag when the Card is gone. The state passed in is never changed.
+ *   progress, ids being the Checklist ids of the Cards now in WIP (undefined
+ *   for a Card without one)
+ *   → { at, state }: at is the position in WIP to reopen the Play deck on (the
+ *   Card whose Step card it was showing, if it is still in WIP; otherwise its
+ *   place, held to the last Card), or null to open the board; state is the
+ *   progress to keep, which drops that Card's record and the showing flag when
+ *   the Card is gone, and the place when WIP is empty. A state saved before the
+ *   place was kept has none, which counts as null. The state passed in is never
+ *   changed.
  */
 (function () {
   function parse(text)
@@ -94,6 +100,7 @@
     var recs = {};
     Object.keys(state ? state.recs : {}).forEach(function (id) { recs[id] = state.recs[id]; });
     var showing = state ? state.showing : null;
+    var place = state && state.place !== undefined ? state.place : null;
     var out = {};
     switch (action.type)
     {
@@ -106,6 +113,7 @@
         break;
       case 'shown':
         showing = action.id !== null && recs[action.id] && recs[action.id].open ? action.id : null;
+        place = action.at;
         break;
       case 'done':
       case 'edited':
@@ -114,19 +122,26 @@
         break;
       case 'closed':
         showing = null;
+        place = null;
         break;
     }
-    out.state = { recs: recs, showing: showing };
+    out.state = { recs: recs, showing: showing, place: place };
     return out;
   }
 
   function resume(state, ids)
   {
-    if (! state || state.showing === null || state.showing === undefined)
-      return { id: null, state: state };
-    if (ids.indexOf(state.showing) >= 0)
-      return { id: state.showing, state: state };
-    return { id: null, state: progress(state, { type: 'done', id: state.showing }).state };
+    if (! state)
+      return { at: null, state: state };
+    var showing = state.showing === undefined ? null : state.showing;
+    if (showing !== null && ids.indexOf(showing) >= 0)
+      return { at: ids.indexOf(showing), state: state };
+    if (showing !== null)
+      state = progress(state, { type: 'done', id: showing }).state;
+    var place = state.place === undefined ? null : state.place;
+    if (place !== null && ! ids.length)
+      return { at: null, state: progress(state, { type: 'closed' }).state };
+    return { at: place === null ? null : Math.min(place, ids.length - 1), state: state };
   }
 
   window.Checklist = { parse: parse, edited: edited, swipe: swipe, progress: progress, resume: resume };

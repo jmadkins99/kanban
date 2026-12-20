@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=35"></script>
+  <script src="js/accentColor.js?v=36"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=35">
+  <link rel="stylesheet" href="css/kanban.css?v=36">
 
 </head>
 <body>
@@ -242,15 +242,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=35"></script>
+<script src="extras/jquery-3.6.0.min.js?v=36"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=35"></script>
-<script src="js/schedule.js?v=35"></script>
-<script src="js/due.js?v=35"></script>
-<script src="js/checklist.js?v=35"></script>
-<script src="js/group.js?v=35"></script>
-<script src="js/playdeck.js?v=35"></script>
-<script src="js/autotrace.js?v=35"></script>
+<script src="js/priority.js?v=36"></script>
+<script src="js/schedule.js?v=36"></script>
+<script src="js/due.js?v=36"></script>
+<script src="js/checklist.js?v=36"></script>
+<script src="js/group.js?v=36"></script>
+<script src="js/playdeck.js?v=36"></script>
+<script src="js/autotrace.js?v=36"></script>
 
 <script type="text/javascript">
 
@@ -2734,8 +2734,9 @@
 	var playDeckHistory = false; // it owns the current history entry: one it pushed, or the one a resumed open took over
 	var playDeckPops = 0;        // popstates of entries it took back itself
 
-	// Checklist progress is kept on this device, in localStorage under the board's
-	// id, as the Checklist module (Checklist.progress) decides. Nothing syncs.
+	// Checklist progress, and the Play deck's place while open, are kept on this
+	// device, in localStorage under the board's id, as the Checklist module
+	// (Checklist.progress) decides. Nothing syncs.
 	function pdKey()
 	{
 		return 'checklist.' + NB.board.id;
@@ -2754,7 +2755,7 @@
 		return st && st.recs[id];
 	}
 
-	// With `resumed`, the deck is reopening from saved Checklist progress. If the
+	// With `resumed`, the deck is reopening from where it was left (Checklist.resume). If the
 	// current history entry is still the deck's (a reload with the deck open), it
 	// takes that entry over; otherwise (a fresh tab) it pushes one as usual.
 	function openPlayDeck($list, index, resumed)
@@ -2836,7 +2837,7 @@
 		});
 		pdFillSteps();
 		var shown = pdChecklistOf($(playDeck.cards[playDeck.index]));
-		pdProgress({ type: 'shown', id: shown ? shown.checklistId : null });
+		pdProgress({ type: 'shown', id: shown ? shown.checklistId : null, at: playDeck.index });
 		pdShowCount();
 		tickPlayDeck(Date.now());
 
@@ -3187,8 +3188,9 @@
 		return false;
 	});
 
-	// Opening the app: back into the Play deck on the Step card it was closed on,
-	// as Checklist.resume decides; otherwise the board as usual.
+	// Opening the app: back into the Play deck where it was left open, on the Step
+	// card or the Card at its place in WIP, as Checklist.resume decides; otherwise
+	// the board as usual.
 	function resumePlayDeck()
 	{
 		var $wip = $('.wrap .board .wip-list');
@@ -3196,8 +3198,8 @@
 		var r = Checklist.resume(NB.storage.getJson(pdKey()), cards.map(function(c){ return cardMeta($(c)).checklistId; }));
 		if (r.state)
 			NB.storage.setJson(pdKey(), r.state);
-		if (r.id !== null)
-			openPlayDeck($wip, cards.findIndex(function(c){ return cardMeta($(c)).checklistId == r.id; }), true);
+		if (r.at !== null)
+			openPlayDeck($wip, r.at, true);
 	}
 
 
@@ -3242,7 +3244,7 @@
 			d.celebrating = false;
 			var to = PlayDeck.landing(d.index, d.cards.length);
 			if (to == 'closed')
-				return closePlayDeck();
+				return pdProgress({ type: 'closed' }), closePlayDeck();
 			pdCancelDrag();
 			d.index = to;
 			showPlayDeckCard();
@@ -4193,11 +4195,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=35"></script>
-<script src="js/celebrate.js?v=35"></script>
-<script src="js/ranks.js?v=35"></script>
-<script src="js/levelup.js?v=35"></script>
-<script src="js/xp.js?v=35"></script>
-<script src="js/sync.js?v=35"></script>
+<script src="js/cardmenu.js?v=36"></script>
+<script src="js/celebrate.js?v=36"></script>
+<script src="js/ranks.js?v=36"></script>
+<script src="js/levelup.js?v=36"></script>
+<script src="js/xp.js?v=36"></script>
+<script src="js/sync.js?v=36"></script>
 
 </html>
