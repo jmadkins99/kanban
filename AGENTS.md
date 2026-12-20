@@ -55,8 +55,8 @@ matters, a frozen local time; the seed's fields are in the header of
 When the check needs a screen that no module covers, write a screens module
 for it in `tests/tools/screens/` during the check and commit it with the
 change, so the next check can use it and no one-off script is needed. The Play
-deck and its Step list are still shot by the old `tests/shots.js` (`--deck <n>`
-and `--steplist <n>`, usage in its header) until they get modules.
+deck and its Step list have no module yet: shoot them with `tests/shots.js`
+(`--deck <n>` and `--steplist <n>`, usage in its header).
 
 ## Tests
 

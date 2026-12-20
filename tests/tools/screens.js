@@ -64,13 +64,14 @@ async function launch() {
 async function seed(page, s) {
     if (!s || !s.board) throw new Error('the screens module needs a `seed` with a `board`');
     checkSeed(s.board);
-    if (s.clock) await page.evaluateOnNewDocument(fakeClock(s.clock, { freeze: true }));
+    // The clear runs first, so the clock starts at the seed's time on each size.
     await page.evaluateOnNewDocument(`{
         if (!sessionStorage.getItem('screens.seeded')) {
             sessionStorage.setItem('screens.seeded', '1');
             localStorage.clear();
         }
     }`);
+    if (s.clock) await page.evaluateOnNewDocument(fakeClock(s.clock, { freeze: true }));
     await page.evaluateOnNewDocument(seedBoard(Object.assign({ id: 1 }, s.board)));
 }
 

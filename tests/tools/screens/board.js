@@ -1,5 +1,5 @@
-// The board: the whole board at desktop size, then one phone shot per List
-// with that List scrolled into view, since a phone shows one List per screen.
+// The board: one phone shot per List with that List scrolled into view, since
+// a phone shows one List per screen, and the whole board at desktop size.
 // Run as it is, it shoots the demo board (tests/fixtures/demo-board.json):
 //
 //   node tests/tools/screens.js <out-dir> tests/tools/screens/board.js
