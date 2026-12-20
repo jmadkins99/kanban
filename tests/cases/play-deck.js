@@ -4,7 +4,7 @@
 // the List's top Card (whole Name, Priority icon, live WIP timer, "1 of M")
 // and nothing else of the board. A tap on the Card does nothing. Back closes
 // the deck without leaving an entry behind, a board redraw (as a remote sync
-// does) closes it, and a reload reopens it on the same Card. The board's keys don't
+// does) leaves it open, and a reload reopens it on the same Card. The board's keys don't
 // act while it's open. Checked on a phone and on a desktop screen.
 // Cards are saved as `notes`, Nullboard's name, so old boards, History days and export files load without a migration.
 const assert = require('assert');
@@ -295,13 +295,12 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             await gone();
             assert.strictEqual(await entry(), before, 'Back took its entry');
 
-            // A board redraw closes it, taking its entry too.
+            // A board redraw keeps it open, on the same entry.
             await tap('.wrap .board .list:nth-child(3) .head .play-deck');
             await page.waitForFunction(() => $('.play-deck-layer:visible').length);
             await page.evaluate(() => openBoard(NB.board.id));
-            await gone();
-            assert.strictEqual(await entry(), before, 'a redraw took the entry back');
-            assert.deepStrictEqual(await listButtons(), [false, false, true]);
+            await sleep(100);
+            assert.ok(await layer() == 1 && await stateIsDeck() && await entry() == before + 1, 'a redraw kept the deck and its entry');
         };
 
         await deckAt('desktop');
@@ -310,7 +309,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
         await app.reload();
         await sleep(300);
-        assert.strictEqual(await layer(), 1, 'the redraw didn\'t count as leaving, so the reload reopened the deck');
+        assert.strictEqual(await layer(), 1, 'the deck was still open, so the reload reopened it');
         await page.evaluate(() => $('.pd-exit').click());
         await gone();
         assert.deepStrictEqual(await listButtons(), [false, false, true]);
