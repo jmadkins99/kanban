@@ -25,7 +25,7 @@
 // Card whose extra fields the app would silently drop (checkSeed).
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const { checkSeed } = require('./tools/check-seed');
 const { openApp, seedBoard, fakeClock, settle, sleep } = require('./lib');
 
 const SIZES = {
@@ -56,20 +56,6 @@ function parseArgs(argv) {
     if (opt.steplist && !/^[1-9]\d*$/.test(opt.steplist)) throw new Error('--steplist takes a List position from 1: ' + opt.steplist);
     if (opt.deck && opt.steplist) throw new Error('--deck and --steplist are exclusive');
     return { seed: pos[0], out: pos[1], clock: opt.clock, lists, sizes, deck: opt.deck && +opt.deck, steplist: opt.steplist && +opt.steplist };
-}
-
-// A Card's extra fields (priority, wip, ...) sit flat on the note, and an
-// unknown Priority loads as Low, so a wrong seed would shoot a wrong board
-// without a word. Priority's levels come from js/priority.js itself.
-function checkSeed(board) {
-    const sandbox = { window: {} };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'priority.js'), 'utf8'), sandbox);
-    const levels = sandbox.window.Priority.LEVELS;
-    board.lists.forEach((list, i) => (list.notes || []).forEach((note, j) => {
-        const at = `List ${i + 1}, Card ${j + 1}`;
-        if ('meta' in note) throw new Error(`seed: ${at} has a "meta" object; put its fields (priority, wip, ...) flat on the Card`);
-        if ('priority' in note && !levels.includes(note.priority)) throw new Error(`seed: ${at} has priority "${note.priority}"; use one of ${levels.join(', ')}`);
-    }));
 }
 
 (async () => {
