@@ -407,10 +407,10 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             xp: $('.wrap .board .list.done-list .card').toArray().map((c) => $(c).data('meta').xp).filter(Boolean).length }));
         assert.deepStrictEqual(fx, { badge: '+2500 XP', flash: 1, xp: 1 }, 'XP and the celebration on the deck\'s Card');
         await page.waitForFunction(() => $('.pd-count').text() == '1 of 4', { timeout: 5000 });
-        assert.ok(!(await shownNow()).includes(LONG), 'it lands on the Card that was after');
+        assert.ok(!(await shownNow()).includes(LONG), 'it lands on the first Card');
         assert.strictEqual(await page.evaluate(() => $('.celebrate-badge').length), 0);
 
-        // The last position lands on the one before.
+        // The last position lands on the first Card too.
         await drag(-150, 0);
         await drag(-150, 0);
         await drag(-150, 0);
@@ -427,11 +427,14 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         }, type, dx);
         await held('pointerdown', 0); // a drag held across the landing
         await held('pointermove', 200);
-        await page.waitForFunction(() => $('.pd-count').text() == '3 of 3', { timeout: 5000 });
+        await page.waitForFunction(() => $('.pd-count').text() == '1 of 3', { timeout: 5000 });
         await held('pointerup', 200);
         await sleep(450);
-        assert.ok((await shownNow()).startsWith('3 of 3'), 'a drag held across the landing leaves what landed alone');
-        assert.ok(!(await shownNow()).includes(lastName), 'the one before');
+        assert.ok((await shownNow()).startsWith('1 of 3'), 'a drag held across the landing leaves what landed alone');
+        assert.ok(!(await shownNow()).includes(lastName), 'the first Card');
+        await drag(-150, 0);
+        await drag(-150, 0);
+        assert.ok((await shownNow()).startsWith('3 of 3'), 'back to the last Card');
 
         // A sideways swipe during the celebration moves on at once: right to the Card before, left to the one after.
         await swipeUp();
