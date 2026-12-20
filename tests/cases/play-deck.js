@@ -426,9 +426,9 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
             $('.pd-stage')[0].dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + r.width / 2 + dx, clientY: r.top + 200 }));
         }, type, dx);
         await held('pointerdown', 0); // a drag held across the landing
-        await held('pointermove', 200);
+        await held('pointermove', -200); // leftward, so a drag that survived would move on from the first Card
         await page.waitForFunction(() => $('.pd-count').text() == '1 of 3', { timeout: 5000 });
-        await held('pointerup', 200);
+        await held('pointerup', -200);
         await sleep(450);
         assert.ok((await shownNow()).startsWith('1 of 3'), 'a drag held across the landing leaves what landed alone');
         assert.ok(!(await shownNow()).includes(lastName), 'the first Card');
