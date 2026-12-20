@@ -100,10 +100,10 @@ const RESUME = [
     ['the deck was open on a plain Card: reopen at its place', R({}, null, 1), [undefined, undefined, 'a'], { at: 1, state: R({}, null, 1) }],
     ['the deck was open on a Checklist Card\'s face: reopen at its place', R({ a: { ticked: 1, open: false } }, null, 0), ['a', undefined], { at: 0, state: R({ a: { ticked: 1, open: false } }, null, 0) }],
     ['WIP got shorter: reopen on the last Card', R({}, null, 4), [undefined, undefined], { at: 1, state: R({}, null, 4) }],
-    ['the deck was open but WIP is empty: the board', R({}, null, 0), [], { at: null, state: R({}, null, 0) }],
+    ['the deck was open but WIP is empty: the board, and the place goes', R({}, null, 0), [], { at: null, state: R({}, null) }],
     ['the Step card\'s Card is gone from WIP: drop its record and the flag, keep the others, reopen at the place',
         R({ a: { ticked: 1, open: true }, b: { ticked: 2, open: false } }, 'a', 1), ['b', undefined], { at: 1, state: R({ b: { ticked: 2, open: false } }, null, 1) }],
-    ['no Cards in WIP: open the board and drop the record', R({ a: { ticked: 1, open: true } }, 'a', 0), [], { at: null, state: R({}, null, 0) }],
+    ['no Cards in WIP: open the board, drop the record and the place', R({ a: { ticked: 1, open: true } }, 'a', 0), [], { at: null, state: R({}, null) }],
     ['a flag with an id that only looks like one in WIP is gone', R({ a1: { ticked: 1, open: true } }, 'a1', 0), ['a'], { at: 0, state: R({}, null, 0) }],
 ];
 

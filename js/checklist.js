@@ -48,7 +48,9 @@
  *   Card whose Step card it was showing, if it is still in WIP; otherwise its
  *   place, held to the last Card), or null to open the board; state is the
  *   progress to keep, which drops that Card's record and the showing flag when
- *   the Card is gone. The state passed in is never changed.
+ *   the Card is gone, and the place when WIP is empty. A state saved before the
+ *   place was kept has none, which counts as null. The state passed in is never
+ *   changed.
  */
 (function () {
   function parse(text)
@@ -137,7 +139,9 @@
     if (showing !== null)
       state = progress(state, { type: 'done', id: showing }).state;
     var place = state.place === undefined ? null : state.place;
-    return { at: place === null || ! ids.length ? null : Math.min(place, ids.length - 1), state: state };
+    if (place !== null && ! ids.length)
+      return { at: null, state: progress(state, { type: 'closed' }).state };
+    return { at: place === null ? null : Math.min(place, ids.length - 1), state: state };
   }
 
   window.Checklist = { parse: parse, edited: edited, swipe: swipe, progress: progress, resume: resume };

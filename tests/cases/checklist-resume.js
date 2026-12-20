@@ -97,13 +97,13 @@ const LISTS = [
             assert.strictEqual(await where(), 'plain ' + size + ': face', at('a plain Card reopens'));
 
             // That Card gone from WIP: the same place, held to the last Card (on a desktop it was the last).
-            const p = await page.evaluate((n) => {
+            const expected = await page.evaluate((n) => {
                 $('.wrap .board .card').filter((_, c) => $(c).find('.text').attr('_text') == n).remove();
                 saveBoard();
                 return Math.min(playDeck.index, $('.wrap .board .wip-list .card').length - 1);
             }, 'plain ' + size);
             await reload();
-            assert.strictEqual(await page.evaluate(() => playDeck && playDeck.index), p, at('WIP shorter: the same place, held to the last Card'));
+            assert.strictEqual(await page.evaluate(() => playDeck && playDeck.index), expected, at('WIP shorter: the same place, held to the last Card'));
             await exit();
 
             // The board itself, and the Card editor, on screen: the board.
@@ -145,7 +145,7 @@ const LISTS = [
             await reload();
             assert.strictEqual(await where(), 'second: clean house / Step 2 of 3', at('resumed after a redraw'));
 
-            // The Card gone from WIP: the board opens and its progress is gone.
+            // The Step card's Card gone from WIP: its progress is gone and the deck reopens at its place.
             const gone = 'gone ' + size;
             await exit();
             await openDeck(gone);
