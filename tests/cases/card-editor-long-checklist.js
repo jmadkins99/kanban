@@ -1,6 +1,9 @@
-// A long Checklist makes the Card editor taller than the screen. It then
-// scrolls instead of squeezing its parts: at iPhone 15 Pro size (393x852), a
-// daily Recurring Card with 17 Steps keeps its week strip 44px and Delete 48px.
+// A long Checklist box stops at 35% of the screen height and scrolls inside
+// itself, at iPhone 15 Pro size (393x852), and a tap on the dimmed board below
+// the editor closes it. On a screen too short for the whole editor (393x520, a
+// phone with the keyboard up), the editor scrolls instead of squeezing its
+// parts: a daily Recurring Card with 17 Steps keeps its week strip 44px and
+// Delete 48px.
 const assert = require('assert');
 const { openApp, sleep, editCard } = require('../lib');
 
@@ -18,19 +21,28 @@ const { openApp, sleep, editCard } = require('../lib');
         await app.reload();
         await sleep(300);
         const card = '.wrap .board .list:nth-child(1) .card:nth-child(1)';
-        await editCard(page, card);
-        const sizes = await page.evaluate(() => {
+        const measure = () => page.evaluate(() => {
             const h = (s) => document.querySelector('.card.in-editor ' + s).getBoundingClientRect().height;
             const box = document.querySelector('.card.in-editor .checklist-text');
-            return { box: box.getBoundingClientRect().height, boxScrolls: box.scrollHeight > box.clientHeight, vh: innerHeight, week: h('.card-week'), del: h('.card-del') };
+            const ed = document.querySelector('.card.in-editor');
+            return { taller: ed.scrollHeight > ed.clientHeight, box: box.getBoundingClientRect().height, boxScrolls: box.scrollHeight > box.clientHeight, vh: innerHeight, week: h('.card-week'), del: h('.card-del') };
         });
-        assert.strictEqual(sizes.week, 44 + 2, 'the week strip keeps its 44px buttons and 1px borders: ' + sizes.week);
-        assert.strictEqual(sizes.del, 48, 'Delete keeps its 48px: ' + sizes.del);
-        assert.ok(sizes.box <= sizes.vh * 0.35 + 0.5, 'the Checklist box stops at 35% of the screen height (' + sizes.vh * 0.35 + 'px): ' + sizes.box);
-        assert.ok(sizes.boxScrolls, 'the Checklist box scrolls inside itself');
-        await page.mouse.click(5, sizes.vh - 5);
+
+        await editCard(page, card);
+        const tall = await measure();
+        assert.ok(tall.box <= tall.vh * 0.35 + 0.5, 'the Checklist box stops at 35% of the screen height (' + tall.vh * 0.35 + 'px): ' + tall.box);
+        assert.ok(tall.boxScrolls, 'the Checklist box scrolls inside itself');
+        await page.mouse.click(5, tall.vh - 5);
         await page.waitForFunction((sel) => !$(sel).hasClass('editing'), { timeout: 5000 }, card)
             .catch(() => { throw new Error('a tap on the dimmed board below the editor closes it'); });
+
+        await page.setViewport({ width: 393, height: 520, isMobile: true, hasTouch: true });
+        await sleep(200);
+        await editCard(page, card);
+        const short = await measure();
+        assert.ok(short.taller, 'the editor is taller than the screen, so this case can see squeezing');
+        assert.strictEqual(short.week, 44 + 2, 'the week strip keeps its 44px buttons and 1px borders: ' + short.week);
+        assert.strictEqual(short.del, 48, 'Delete keeps its 48px: ' + short.del);
         console.log('PASS');
     } finally {
         await app.close();
