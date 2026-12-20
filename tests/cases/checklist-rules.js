@@ -54,11 +54,12 @@ const SWIPE = [
 ];
 
 // Checklist.progress(state, action): the progress kept on this device, state = { recs: { id: { ticked, open } },
-// showing: the id of the Card whose Step card the deck was showing, or null } (null for none yet).
+// showing: the id of the Card whose Step card the deck was showing, or null, place: the deck's position in WIP
+// while it is open, or null } (null for none yet).
 // actions: { type: 'swipe', id, dir, count } (Checklist.swipe's result plus the new state), 'shown' (the deck
-// landed on the Card id, or on one with no Checklist: id null), 'done' and 'edited' (id's record is dropped),
-// 'closed' (EXIT or Back: only the showing flag goes). → { state, view?, step? }
-const R = (recs, showing) => ({ recs, showing });
+// landed on the Card id at position at, or on one with no Checklist: id null), 'done' and 'edited' (id's record
+// is dropped), 'closed' (EXIT, Back or WIP emptied: the showing flag and the place go). → { state, view?, step? }
+const R = (recs, showing, place) => ({ recs, showing, place: place === undefined ? null : place });
 const sw = (id, dir, count) => ({ type: 'swipe', id, dir, count: count || 3 });
 const PROGRESS = [
     ['up on a face with no state opens Step 1 and notes it showing', null, sw('a', 'up'), { state: R({ a: { ticked: 0, open: true } }, 'a'), view: 'step', step: 1 }],
@@ -71,30 +72,39 @@ const PROGRESS = [
         { state: R({ b: { ticked: 1, open: false } }, null), view: 'finish', step: 3 }],
     ['down on a face reveals EXIT and changes nothing', R({ a: { ticked: 1, open: false } }, null), sw('a', 'down'),
         { state: R({ a: { ticked: 1, open: false } }, null), view: 'exit', step: 2 }],
-    ['landing on a Card whose Step card is open notes it showing', R({ a: { ticked: 1, open: true } }, null), { type: 'shown', id: 'a' }, { state: R({ a: { ticked: 1, open: true } }, 'a') }],
-    ['landing on a Card on its face clears the showing flag', R({ a: { ticked: 1, open: false } }, 'b'), { type: 'shown', id: 'a' }, { state: R({ a: { ticked: 1, open: false } }, null) }],
-    ['landing on a Card with no record clears the showing flag', R({}, 'b'), { type: 'shown', id: 'a' }, { state: R({}, null) }],
-    ['landing on a Card without a Checklist clears it too', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'shown', id: null }, { state: R({ a: { ticked: 1, open: true } }, null) }],
+    ['landing on a Card whose Step card is open notes it showing and its place', R({ a: { ticked: 1, open: true } }, null), { type: 'shown', id: 'a', at: 1 }, { state: R({ a: { ticked: 1, open: true } }, 'a', 1) }],
+    ['landing on a Card on its face clears the showing flag, notes the place', R({ a: { ticked: 1, open: false } }, 'b', 0), { type: 'shown', id: 'a', at: 2 }, { state: R({ a: { ticked: 1, open: false } }, null, 2) }],
+    ['landing on a Card with no record clears the showing flag', R({}, 'b'), { type: 'shown', id: 'a', at: 0 }, { state: R({}, null, 0) }],
+    ['landing on a Card without a Checklist clears it too, notes the place', R({ a: { ticked: 1, open: true } }, 'a', 0), { type: 'shown', id: null, at: 3 }, { state: R({ a: { ticked: 1, open: true } }, null, 3) }],
+    ['a state saved before places were kept gets one', { recs: {}, showing: null }, { type: 'shown', id: null, at: 0 }, { state: R({}, null, 0) }],
+    ['a swipe keeps the place', R({ a: { ticked: 0, open: true } }, 'a', 2), sw('a', 'up'), { state: R({ a: { ticked: 1, open: true } }, 'a', 2), view: 'step', step: 2 }],
+    ['a Card entering Done keeps the place', R({ a: { ticked: 1, open: true } }, 'a', 2), { type: 'done', id: 'a' }, { state: R({}, null, 2) }],
     ['the Card entering Done drops its record and the flag if it was showing', R({ a: { ticked: 1, open: true }, b: { ticked: 1, open: false } }, 'a'), { type: 'done', id: 'a' },
         { state: R({ b: { ticked: 1, open: false } }, null) }],
     ['another Card entering Done leaves the flag', R({ a: { ticked: 1, open: true }, b: { ticked: 1, open: false } }, 'a'), { type: 'done', id: 'b' },
         { state: R({ a: { ticked: 1, open: true } }, 'a') }],
     ['an edited Checklist drops its old record', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'edited', id: 'a' }, { state: R({}, null) }],
     ['done and edited for an id with no record change nothing', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'done', id: 'zz' }, { state: R({ a: { ticked: 1, open: true } }, 'a') }],
-    ['closing the deck clears only the showing flag', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'closed' }, { state: R({ a: { ticked: 1, open: true } }, null) }],
+    ['closing the deck clears the showing flag and the place, not the records', R({ a: { ticked: 1, open: true } }, 'a', 1), { type: 'closed' }, { state: R({ a: { ticked: 1, open: true } }, null) }],
 ];
 
 // Checklist.resume(state, ids): on app open, the saved progress state and the Checklist ids of the Cards now in
-// WIP → { id, state }: id is the Card to reopen the Play deck on (its record says the Step), or null to open the
-// board; state is what to keep (the remembered Card's record is dropped when that Card is not in WIP).
+// WIP (undefined for a Card without one) → { at, state }: at is the position in WIP to reopen the Play deck on
+// (the Card whose Step card it was showing, else its place, held to the last Card), or null to open the board;
+// state is what to keep (the remembered Card's record is dropped when that Card is not in WIP).
 const RESUME = [
-    ['the deck was on a Step card of a Card in WIP: reopen on it', R({ a: { ticked: 1, open: true } }, 'a'), ['b', 'a'], { id: 'a', state: R({ a: { ticked: 1, open: true } }, 'a') }],
-    ['no flag: open the board and change nothing', R({ a: { ticked: 1, open: true } }, null), ['a'], { id: null, state: R({ a: { ticked: 1, open: true } }, null) }],
-    ['no saved state: open the board', null, ['a'], { id: null, state: null }],
-    ['the Card is gone from WIP: open the board, drop its record and the flag, keep the others', R({ a: { ticked: 1, open: true }, b: { ticked: 2, open: false } }, 'a'), ['b'],
-        { id: null, state: R({ b: { ticked: 2, open: false } }, null) }],
-    ['no Cards in WIP: open the board and drop the record', R({ a: { ticked: 1, open: true } }, 'a'), [], { id: null, state: R({}, null) }],
-    ['a flag with an id that only looks like one in WIP is gone', R({ a1: { ticked: 1, open: true } }, 'a1'), ['a'], { id: null, state: R({}, null) }],
+    ['the deck was on a Step card of a Card in WIP: reopen on it', R({ a: { ticked: 1, open: true } }, 'a', 0), ['b', 'a'], { at: 1, state: R({ a: { ticked: 1, open: true } }, 'a', 0) }],
+    ['the deck was closed: open the board and change nothing', R({ a: { ticked: 1, open: true } }, null), ['a'], { at: null, state: R({ a: { ticked: 1, open: true } }, null) }],
+    ['no saved state: open the board', null, ['a'], { at: null, state: null }],
+    ['a state saved before places were kept, no flag: the board', { recs: {}, showing: null }, ['a'], { at: null, state: { recs: {}, showing: null } }],
+    ['the deck was open on a plain Card: reopen at its place', R({}, null, 1), [undefined, undefined, 'a'], { at: 1, state: R({}, null, 1) }],
+    ['the deck was open on a Checklist Card\'s face: reopen at its place', R({ a: { ticked: 1, open: false } }, null, 0), ['a', undefined], { at: 0, state: R({ a: { ticked: 1, open: false } }, null, 0) }],
+    ['WIP got shorter: reopen on the last Card', R({}, null, 4), [undefined, undefined], { at: 1, state: R({}, null, 4) }],
+    ['the deck was open but WIP is empty: the board', R({}, null, 0), [], { at: null, state: R({}, null, 0) }],
+    ['the Step card\'s Card is gone from WIP: drop its record and the flag, keep the others, reopen at the place',
+        R({ a: { ticked: 1, open: true }, b: { ticked: 2, open: false } }, 'a', 1), ['b', undefined], { at: 1, state: R({ b: { ticked: 2, open: false } }, null, 1) }],
+    ['no Cards in WIP: open the board and drop the record', R({ a: { ticked: 1, open: true } }, 'a', 0), [], { at: null, state: R({}, null, 0) }],
+    ['a flag with an id that only looks like one in WIP is gone', R({ a1: { ticked: 1, open: true } }, 'a1', 0), ['a'], { at: 0, state: R({}, null, 0) }],
 ];
 
 (async () => {

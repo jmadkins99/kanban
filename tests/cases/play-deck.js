@@ -4,7 +4,7 @@
 // the List's top Card (whole Name, Priority icon, live WIP timer, "1 of M")
 // and nothing else of the board. A tap on the Card does nothing. Back closes
 // the deck without leaving an entry behind, a board redraw (as a remote sync
-// does) closes it, and a reload lands on the board. The board's keys don't
+// does) closes it, and a reload reopens it on the same Card. The board's keys don't
 // act while it's open. Checked on a phone and on a desktop screen.
 // Cards are saved as `notes`, Nullboard's name, so old boards, History days and export files load without a migration.
 const assert = require('assert');
@@ -310,6 +310,9 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
         await app.reload();
         await sleep(300);
+        assert.strictEqual(await layer(), 1, 'the redraw didn\'t count as leaving, so the reload reopened the deck');
+        await page.evaluate(() => $('.pd-exit').click());
+        await gone();
         assert.deepStrictEqual(await listButtons(), [false, false, true]);
         await deckAt('phone');
 
@@ -326,8 +329,13 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         // Its timer counts days like the board's.
         await advanceClock(page, 25 * 3600 * 1000);
         await page.waitForFunction(() => $('.pd-active .pd-timer').text() == '1d 1h 0m');
+        const deckCard = await page.evaluate(() => $('.pd-active .pd-name').text());
         await app.reload();
-        assert.strictEqual(await layer(), 0, 'a reload lands on the board');
+        await sleep(300);
+        assert.strictEqual(await layer(), 1, 'a reload reopens the deck');
+        assert.strictEqual(await page.evaluate(() => $('.pd-active .pd-name').text()), deckCard, 'on the same Card');
+        await page.evaluate(() => $('.pd-exit').click());
+        await gone();
 
         // DONE: a real drag up reveals it and moves nothing; tapping it finishes the Card
         // with its XP and the celebration on the deck's Card, then the deck lands.
