@@ -1,6 +1,7 @@
 // The Card editor screens module (tests/tools/screens/card-editor.js) shoots
 // the open editor at phone and desktop sizes with daily picked, the week strip
-// showing Mon to Thu pressed, on the fixed Saturday.
+// showing Mon to Thu pressed, on the fixed Saturday, plus the phone-only shot
+// of its Checklist box scrolled to the bottom.
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -28,7 +29,7 @@ module.exports = spec;`);
     try {
         const r = await new Promise((resolve) => execFile(process.execPath, [TOOL, out, mod], { timeout: 90000 }, (e, stdout, stderr) => resolve({ code: e ? e.code || 1 : 0, stderr })));
         assert.strictEqual(r.code, 0, 'the run failed:\n' + r.stderr);
-        assert.deepStrictEqual(fs.readdirSync(out).sort(), ['01-card-editor-desktop.png', '01-card-editor-phone.png', '02-probe-desktop.png', '02-probe-phone.png']);
+        assert.deepStrictEqual(fs.readdirSync(out).sort(), ['01-card-editor-desktop.png', '01-card-editor-phone.png', '02-card-editor-box-bottom-phone.png', '03-probe-desktop.png', '03-probe-phone.png']);
         const rows = fs.readFileSync(probe, 'utf8').trim().split('\n').map(JSON.parse);
         assert.strictEqual(rows.length, 2, 'once per size');
         for (const row of rows) {
