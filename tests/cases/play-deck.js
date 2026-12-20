@@ -408,6 +408,8 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         assert.deepStrictEqual(fx, { badge: '+2500 XP', flash: 1, xp: 1 }, 'XP and the celebration on the deck\'s Card');
         await page.waitForFunction(() => $('.pd-count').text() == '1 of 4', { timeout: 5000 });
         assert.ok(!(await shownNow()).includes(LONG), 'it lands on the first Card');
+        const wipFirst = () => page.evaluate(() => getText($('.wrap .board .wip-list .card').first().find('.text')));
+        assert.ok((await shownNow()).endsWith(' ' + await wipFirst()), 'WIP\'s first Card as WIP is ordered now');
         assert.strictEqual(await page.evaluate(() => $('.celebrate-badge').length), 0);
 
         // The last position lands on the first Card too.
@@ -432,6 +434,7 @@ const LONG = 'A very long Card name that must be shown whole, never cut to two l
         await sleep(450);
         assert.ok((await shownNow()).startsWith('1 of 3'), 'a drag held across the landing leaves what landed alone');
         assert.ok(!(await shownNow()).includes(lastName), 'the first Card');
+        assert.ok((await shownNow()).endsWith(' ' + await wipFirst()), 'WIP\'s first Card again');
         await drag(-150, 0);
         await drag(-150, 0);
         assert.ok((await shownNow()).startsWith('3 of 3'), 'back to the last Card');
