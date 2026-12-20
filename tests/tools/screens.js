@@ -9,8 +9,12 @@
 //
 //   { board: { title, lists },    // the board to open, as seedBoard takes it
 //                                 // (`id` optional); checked by check-seed.js
-//     clock: 'YYYY-MM-DD HH:MM' } // optional: the page's clock stands still
+//     clock: 'YYYY-MM-DD HH:MM',  // optional: the page's clock stands still
 //                                 // at this local time
+//     progress: { recs, showing } } // optional: the Checklist's progress, the
+//                                 // value of `nullboard.checklist.<board id>`,
+//                                 // e.g. {"recs":{"<checklistId>":{"ticked":11,
+//                                 // "open":true}},"showing":"<checklistId>"}
 //
 // Each size starts from that board in an otherwise empty localStorage. It
 // serves the repo on its own port and refuses a page not on 127.0.0.1, so it
@@ -72,7 +76,14 @@ async function seed(page, s) {
         }
     }`);
     if (s.clock) await page.evaluateOnNewDocument(fakeClock(s.clock, { freeze: true }));
-    await page.evaluateOnNewDocument(seedBoard(Object.assign({ id: 1 }, s.board)));
+    const board = Object.assign({ id: 1 }, s.board);
+    await page.evaluateOnNewDocument(seedBoard(board));
+    if (s.progress) await page.evaluateOnNewDocument(`{
+        if (!sessionStorage.getItem('screens.progress')) {
+            sessionStorage.setItem('screens.progress', '1');
+            localStorage.setItem('nullboard.checklist.${board.id}', ${JSON.stringify(JSON.stringify(s.progress))});
+        }
+    }`);
 }
 
 async function waitForApp(page) {
