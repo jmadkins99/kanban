@@ -1,6 +1,7 @@
 // A Recurring Card has a Schedule and a Due date. Picking Recurring in edit
 // mode shows "Every [N] [days / weeks / months] starting [date]"; other
-// Priorities hide it. What saving decides (the Due date, whether it waits in
+// Priorities hide it. A daily Schedule, {unit:'daily', start, days:[mon..sun]},
+// replaces "Every [N]" with the week strip. What saving decides (the Due date, whether it waits in
 // Backlog) is the Due date module's, in due-date-rules.js; here, the Card
 // editor's save applies it: due later, a Card moves to Backlog (found by
 // name, or the first List) and shows "Next: <date>"; a Card in Done keeps its
@@ -11,7 +12,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pickPriority, editCard } = require('../lib');
+const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pickPriority, editCard, setClock } = require('../lib');
 
 (async () => {
     // The page's clock reads Wednesday 2028-02-23, 10:00 local time.
@@ -78,11 +79,63 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
             return { text: $l.text().replace(/\s+/g, ' ').trim(), units: $l.find('.sched-unit option').map((_, o) => o.value).get() };
         }, EDITING);
         assert.match(line.text, /^Every .*starting/, 'it reads "Every … starting …": ' + line.text);
-        assert.deepStrictEqual(line.units, ['days', 'weeks', 'months'], 'one unit: days, weeks or months');
+        assert.deepStrictEqual(line.units, ['daily', 'days', 'weeks', 'months'], 'one unit: daily, days, weeks or months');
         await pick('Medium');
         assert.strictEqual(await scheduleShown(), false, 'another Priority hides it');
         await pick('Recurring');
         assert.strictEqual(await scheduleShown(), true, 'and Recurring shows it again');
+
+        // Daily hides "Every [N]"; the other units show it again.
+        const everyShown = () => page.evaluate((s) => $(s).find('.card-schedule .sched-every').is(':visible') && /Every/.test($(s).find('.card-schedule').text()), EDITING);
+        assert.strictEqual(await everyShown(), true, 'a new Recurring Card shows "Every [N]"');
+        assert.deepStrictEqual(await page.evaluate((s) => [$(s).find('.sched-every').val(), $(s).find('.sched-unit').val(), $(s).find('.sched-start').val()], EDITING),
+            ['1', 'weeks', '2028-02-23'], 'and defaults to every 1 week from today');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        assert.strictEqual(await everyShown(), false, 'picking daily hides "Every [N]"');
+        // The week strip: shown for daily only, between the Schedule line and "Add checklist".
+        const SEG = EDITING + ' .card-week button';
+        const strip = () => page.evaluate((s) => ({
+            shown: $(s).find('.card-week').is(':visible'),
+            labels: $(s).find('.card-week button').map((_, b) => b.textContent).get(),
+            pressed: $(s).find('.card-week button').map((_, b) => b.getAttribute('aria-pressed')).get().join(','),
+            between: $(s).find('.card-week').prev().is('.card-schedule') && $(s).find('.card-week').next().is('.card-checklist'),
+            height: Math.round($(s).find('.card-week button')[0].getBoundingClientRect().height),
+        }), EDITING);
+        let w = await strip();
+        assert.ok(w.shown && w.between, 'picking daily shows the week strip between the Schedule line and "Add checklist"');
+        assert.deepStrictEqual(w.labels, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+        assert.strictEqual(w.pressed, 'true,true,true,true,true,true,true', 'all seven segments start highlighted');
+        assert.ok(w.height >= 40, 'each segment is easy to tap');
+        const tap = async (i) => { const h = (await page.$$(SEG))[i]; await h.click(); await sleep(50); };
+        const open = () => page.evaluate((s) => $(s).length == 1, EDITING);
+        await tap(4);
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,true,true', 'a click unhighlights a segment');
+        assert.ok(await open(), 'toggling a segment keeps the Card editor open');
+        assert.ok(await page.evaluate((s) => document.activeElement == $(s).children('.edit')[0], EDITING), 'and the focus stays in the Card name');
+        await tap(4);
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,true,true,true', 'a second click highlights it again');
+        await (await page.$$(SEG))[2].focus();
+        await page.keyboard.press('Space');
+        await sleep(50);
+        assert.strictEqual((await strip()).pressed, 'true,true,false,true,true,true,true', 'the keyboard toggles a segment');
+        assert.ok(await open(), 'and keeps the Card editor open');
+        await tap(2);
+        for (const i of [1, 2, 3, 4, 5, 6]) await tap(i);
+        assert.strictEqual((await strip()).pressed, 'true,false,false,false,false,false,false', 'all but one unhighlighted');
+        await tap(0);
+        assert.strictEqual((await strip()).pressed, 'true,false,false,false,false,false,false', 'the last highlighted segment ignores a tap');
+        await pick('Medium');
+        assert.strictEqual((await strip()).shown, false, 'another Priority hides the week strip even with daily picked');
+        await pick('Recurring');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        assert.strictEqual((await strip()).shown, true, 'and Recurring with daily picked shows it again');
+        await page.select(EDITING + ' .sched-unit', 'months');
+        assert.strictEqual((await strip()).shown, false, 'picking months hides the week strip');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        assert.strictEqual((await strip()).shown, true, 'and daily shows it again');
+        await page.select(EDITING + ' .sched-unit', 'months');
+        assert.strictEqual(await everyShown(), true, 'picking months shows it again');
+        await page.select(EDITING + ' .sched-unit', 'weeks');
 
         // Clicking the line's words doesn't end editing either.
         const words = await page.evaluate((s) => { const r = $(s).find('.card-schedule')[0].getBoundingClientRect(); return { x: r.left + 3, y: r.top + r.height / 2 }; }, EDITING);
@@ -116,6 +169,79 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
         await setSchedule(2, 'weeks', '2028-02-27');
         await clickAway();
         assert.match(await slot('pay rent'), NEXT('(Feb 27|27 Feb)'), '"Next:" follows the new Schedule');
+
+        // A daily Schedule: all seven Schedule days, due on the first one on or after the start.
+        await addCard(TODO, 'stretch');
+        await pick('Recurring');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        await page.$eval(EDITING + ' .sched-start', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, '2028-02-20');
+        await clickAway();
+        n = await saved('stretch');
+        assert.deepStrictEqual([n.schedule, n.due], [{ unit: 'daily', start: '2028-02-20', days: [true, true, true, true, true, true, true] }, '2028-02-23'], 'daily is saved with all seven days, due today');
+        assert.strictEqual(await where('stretch'), TODO, 'due today, it stays in To-Do');
+        await edit('stretch');
+        assert.deepStrictEqual(await page.evaluate((s) => [$(s).find('.sched-unit').val(), $(s).find('.sched-start').val()], EDITING), ['daily', '2028-02-20'], 'reopening shows daily picked');
+        assert.strictEqual(await everyShown(), false, 'with "Every [N]" hidden');
+        await clickAway();
+
+        // The week strip is saved with the Schedule: Mon to Thu, saved on a Saturday.
+        await setClock(page, '2028-02-26 10:00');
+        await addCard(TODO, 'standup');
+        await pick('Recurring');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        await page.$eval(EDITING + ' .sched-start', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, '2028-02-20');
+        for (const i of [4, 5, 6]) await tap(i);
+        await clickAway();
+        const MON_THU = [true, true, true, true, false, false, false];
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.days, n.due], [MON_THU, '2028-02-28'], 'the strip is saved as the Schedule days, due on the next one');
+        assert.strictEqual(await where('standup'), BACKLOG, 'a Mon to Thu routine saved on a Saturday waits in Backlog');
+        assert.match(await slot('standup'), NEXT('(Feb 28|28 Feb)'), 'showing "Next: <Monday>"');
+        await edit('standup');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,false,false', 'reopening shows Mon to Thu highlighted');
+        await clickAway();
+        await app.reload();
+        await sleep(500);
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.days, n.due], [MON_THU, '2028-02-28'], 'the Schedule days survive a reload');
+        await edit('standup');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,false,false', 'and the reloaded Card editor shows them');
+        await clickAway();
+        const weekFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kanban-')), 'week.nbx');
+        fs.writeFileSync(weekFile, await page.evaluate(() => decodeURIComponent(exportBoard().blob.replace(/^data:[^,]*,/, ''))));
+        await edit('standup');
+        await tap(4);
+        await clickAway();
+        assert.strictEqual((await saved('standup')).schedule.days[4], true, 'Friday is a Schedule day for now');
+        await (await page.$('.config .imp-board-select')).uploadFile(weekFile);
+        await page.waitForFunction(() => NB.board.lists.some((l) => l.notes.some((n) => n.text == 'standup' && n.schedule.days[4] === false)));
+        assert.deepStrictEqual((await saved('standup')).schedule.days, MON_THU, 'the Schedule days survive an export and import');
+        await edit('standup');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,false,false,false', 'and the imported Card editor shows them');
+        await clickAway();
+
+        // Highlighting Saturday on a Friday moves the Monday Due date to Saturday.
+        await setClock(page, '2028-02-25 10:00');
+        await edit('standup');
+        await tap(5);
+        await clickAway();
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.days[5], n.due], [true, '2028-02-26'], 'highlighting Saturday moves the Due date to Saturday');
+        assert.match(await slot('standup'), NEXT('(Feb 26|26 Feb)'), 'and "Next:" follows');
+
+        // A new start date moves it to the first Schedule day on or after it.
+        await edit('standup');
+        await page.$eval(EDITING + ' .sched-start', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, '2028-03-05');
+        await clickAway();
+        n = await saved('standup');
+        assert.deepStrictEqual([n.schedule.start, n.due], ['2028-03-05', '2028-03-06'], 'a new start date moves the Due date to the first Schedule day on or after it');
+
+        // A Card that wasn't daily starts the strip with all seven days.
+        await edit('pay rent');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        assert.strictEqual((await strip()).pressed, 'true,true,true,true,true,true,true', 'a Card that was not daily starts with all seven days');
+        await page.select(EDITING + ' .sched-unit', 'weeks');
+        await clickAway();
 
         // A saved Low Card in the Card editor has no Schedule line.
         await addCard(TODO, 'review week');
@@ -193,6 +319,23 @@ const { openApp, settle, moveCard, sleep, fakeClock, clickAway: clickAwayOn, pic
         await app.reload();
         await sleep(500);
         assert.strictEqual(await where('oil hinges'), 0, 'at the Auto-submit it goes back to wait (no Backlog: the first List)');
+
+        // A synced board stores a Schedule's keys alphabetically; opening and leaving a Late daily Card without a change leaves it Late.
+        await addCard(TODO, 'late standup');
+        await pick('Recurring');
+        await page.select(EDITING + ' .sched-unit', 'daily');
+        await clickAway();
+        await page.evaluate(() => {
+            const n = NB.board.lists.flatMap((l) => l.notes).find((x) => x.text == 'late standup');
+            n.schedule = { days: n.schedule.days, start: n.schedule.start, unit: 'daily' };
+            n.due = '2028-02-20';
+            NB.storage.saveBoard(NB.board);
+        });
+        await app.reload();
+        await sleep(500);
+        await edit('late standup');
+        await clickAway();
+        assert.strictEqual((await saved('late standup')).due, '2028-02-20', 'a daily Schedule saved with the synced key order, unchanged, stays Late with its Due date');
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {

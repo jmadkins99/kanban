@@ -1,5 +1,7 @@
 /* A Recurring Card's Schedule and Due date, stored on the Card as
  *   schedule: { every: N, start: 'YYYY-MM-DD', unit: 'days' | 'weeks' | 'months' }
+ *          or { days: [mon … sun], start: 'YYYY-MM-DD', unit: 'daily' }  booleans, at least one true
+ *   (keys in alphabetical order, as sync stores them: Due.edited compares them as JSON)
  *   due:      'YYYY-MM-DD', the next Schedule date
  * Days are local calendar dates written as 'YYYY-MM-DD'.
  *
@@ -8,12 +10,15 @@
  * months the start's month + k·N on the start's day of the month, clamped to
  * shorter months (Jan 31 gives Feb 28 or 29, then Mar 31).
  *
+ * A daily Schedule's dates are its Schedule days from the start on.
+ *
  * Schedule.onOrAfter(s, day) the first Schedule date on or after `day`
  * Schedule.after(s, day)     the first Schedule date strictly after `day`
  * Schedule.firstDue(s)       the Due date a Card saved today gets: onOrAfter today
  * Schedule.today()           today, local
  * Schedule.tomorrow()        the day after today, local
- * Schedule.make(every, unit, start) a tidy Schedule from what was typed
+ * Schedule.make(every, unit, start, days) a tidy Schedule from what was typed;
+ *                            `days` is for daily, and no day (or a malformed list) means all seven
  * Schedule.label(day)        a short date for "Next: <date>", e.g. "Mar 6"
  * Schedule.startOf(day)      the moment `day` starts: local midnight before it, in ms
  * Schedule.endOf(day)        the moment `day` ends: local midnight after it, in ms
@@ -21,6 +26,7 @@
  */
 (function () {
   var UNITS = ['days', 'weeks', 'months'];
+  var ALL_DAYS = [true, true, true, true, true, true, true];
   var DAY_MS = 86400000;
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -42,8 +48,26 @@
 
   function daysInMonth(y, m) { return new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); }
 
+  // 0 for Monday to 6 for Sunday
+  function weekday(day)
+  {
+    var p = parts(day);
+    return (new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay() + 6) % 7;
+  }
+
   function onOrAfter(s, day)
   {
+    if (s.unit == 'daily')
+    {
+      var at = day < s.start ? s.start : day;
+      while (! s.days[weekday(at)])
+      {
+        var a = parts(at);
+        at = key(a.y, a.m, a.d + 1);
+      }
+      return at;
+    }
+
     var start = s.start, every = Math.max(1, Math.floor(s.every) || 1);
     if (day <= start) return start;
 
@@ -86,12 +110,23 @@
 
   function firstDue(s) { return onOrAfter(s, today()); }
 
-  function make(every, unit, start)
+  function make(every, unit, start, days)
   {
+    start = /^\d{4}-\d\d-\d\d$/.test(start || '') ? start : today();
+    if (unit == 'daily')
+    {
+      var ok = Array.isArray(days) && days.length == 7 && days.some(function (d) { return d === true; });
+      return {
+        days:  ok ? days.map(function (d) { return d === true; }) : ALL_DAYS.slice(),
+        start: start,
+        unit:  'daily'
+      };
+    }
+
     every = Math.floor(+every);
     return {
       every: every >= 1 ? every : 1,
-      start: /^\d{4}-\d\d-\d\d$/.test(start || '') ? start : today(),
+      start: start,
       unit:  UNITS.indexOf(unit) >= 0 ? unit : 'days'
     };
   }

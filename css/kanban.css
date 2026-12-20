@@ -1467,7 +1467,8 @@ button {
 
 /* The Card editor's Schedule line under a Recurring Card's name:
    "Every [N] [days / weeks / months] starting [date]", and the Due line
-   under a Critical Card's: "Due [date]", empty or tomorrow on. */
+   under a Critical Card's: "Due [date]", empty or tomorrow on. A daily
+   Schedule ({unit:'daily', start, days:[mon..sun]}) hides "Every [N]". */
 .board .card .card-schedule,
 .board .card .card-checklist,
 .board .card .card-due {
@@ -1502,6 +1503,10 @@ button {
 	box-sizing: border-box;
 }
 
+.board .card .card-schedule.sched-daily .sched-every-part {
+	display: none;
+}
+
 .board .card .card-schedule .sched-every {
 	width: calc(42px * var(--ui));
 }
@@ -1510,6 +1515,44 @@ button {
 .board .card .card-schedule select:focus,
 .board .card .card-due input:focus {
 	outline: 1px solid var(--accent-hi);
+}
+
+/* @section Card editor: week strip */
+/* Daily's Schedule days, Mon to Sun: one bar of seven buttons under the
+   Schedule line; a highlighted one is a Schedule day. */
+.board .card .card-week {
+	display: none;
+}
+
+.board .card.in-editor.sched-on .card-schedule.sched-daily + .card-week {
+	order: 3;
+	display: flex;
+	border: 1px solid var(--accent-muted);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.board .card .card-week button {
+	flex: 1 1 0;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	border-left: 1px solid var(--accent-muted);
+	background: none;
+	color: #a0a0bc;
+	font: inherit;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.board .card .card-week button:first-child {
+	border-left: 0;
+}
+
+.board .card .card-week button[aria-pressed=true] {
+	background: rgba(var(--accent-rgb), .45);
+	color: #fff;
+	font-weight: bold;
 }
 
 /* @section Card editor: Checklist box */

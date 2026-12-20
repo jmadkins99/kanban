@@ -80,8 +80,15 @@ others.
 
 **Schedule**:
 When a Recurring Card comes back: every N days, weeks or months from a start
-date, tied to the calendar rather than to when the Card was finished.
+date, or daily on its Schedule days from a start date, tied to the calendar
+rather than to when the Card was finished.
 _Avoid_: Recurrence, interval
+
+**Schedule days**:
+The days of the week, Monday to Sunday, on which a daily Schedule brings its
+Card back. There is always at least one. On the other days the Card waits in
+Backlog with its next Due date.
+_Avoid_: Weekdays, active days
 
 **Due date**:
 The day a Card waiting in Backlog moves on to To-Do. A Recurring Card's is

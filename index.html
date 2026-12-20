@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=30"></script>
+  <script src="js/accentColor.js?v=35"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=30">
+  <link rel="stylesheet" href="css/kanban.css?v=35">
 
 </head>
 <body>
@@ -180,9 +180,10 @@
 			<div class=prio-pick role=radiogroup aria-label=Priority></div>
 			<div class=text> </div>
 			<textarea class=edit spellcheck=false></textarea>
-			<div class=card-schedule>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many">
-				<select class=sched-unit aria-label="Days, weeks or months"><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
+			<div class=card-schedule><span class=sched-every-part>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many"></span>
+				<select class=sched-unit aria-label="Daily, days, weeks or months"><option value=daily>daily</option><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
 				starting <input type=date class=sched-start aria-label="Starting"></div>
+			<div class=card-week role=group aria-label="Schedule days"><button type=button aria-pressed=true>Mon</button><button type=button aria-pressed=true>Tue</button><button type=button aria-pressed=true>Wed</button><button type=button aria-pressed=true>Thu</button><button type=button aria-pressed=true>Fri</button><button type=button aria-pressed=true>Sat</button><button type=button aria-pressed=true>Sun</button></div>
 			<div class=card-checklist><label><input type=checkbox class=checklist-on> Add checklist</label>
 				<textarea class=checklist-text rows=1 spellcheck=false aria-label="Checklist, one Step per line"></textarea></div>
 			<div class=card-due>Due <input type=date class=due-date aria-label="Due date"></div>
@@ -241,15 +242,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=30"></script>
+<script src="extras/jquery-3.6.0.min.js?v=35"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=30"></script>
-<script src="js/schedule.js?v=30"></script>
-<script src="js/due.js?v=30"></script>
-<script src="js/checklist.js?v=30"></script>
-<script src="js/group.js?v=30"></script>
-<script src="js/playdeck.js?v=30"></script>
-<script src="js/autotrace.js?v=30"></script>
+<script src="js/priority.js?v=35"></script>
+<script src="js/schedule.js?v=35"></script>
+<script src="js/due.js?v=35"></script>
+<script src="js/checklist.js?v=35"></script>
+<script src="js/group.js?v=35"></script>
+<script src="js/playdeck.js?v=35"></script>
+<script src="js/autotrace.js?v=35"></script>
 
 <script type="text/javascript">
 
@@ -2536,7 +2537,8 @@
 
 	// The Card editor's Schedule line, "Every [N] [unit] starting [date]", shown
 	// while the picked Priority is Recurring. It starts from the Card's
-	// Schedule, or every 1 week from today.
+	// Schedule, or every 1 week from today. A daily Schedule, stored as
+	// {unit:'daily', start, days:[mon..sun]}, hides "Every [N]" and shows the week strip.
 	function showScheduleLine($card, p)
 	{
 		var on = Priority.isRecurring({ priority: p });
@@ -2546,11 +2548,15 @@
 		if (on && ! $card.hasClass('sched-on'))
 		{
 			var s = cardMeta($card).schedule || Schedule.make(1, 'weeks', Schedule.today());
-			$card.find('.sched-every').val(s.every);
+			$card.find('.sched-every').val(s.every || 1);
 			$card.find('.sched-unit').val(s.unit);
 			$card.find('.sched-start').val(s.start);
+			$card.find('.card-week button').each(function(i){
+				$(this).attr('aria-pressed', s.days ? s.days[i] : true);
+			});
 		}
 		$card.toggleClass('sched-on', on);
+		$line.toggleClass('sched-daily', $card.find('.sched-unit').val() == 'daily');
 	}
 
 	// The Card editor's "Add checklist", shown with the Schedule line while
@@ -2601,10 +2607,28 @@
 		$card.toggleClass('due-on', on);
 	}
 
+	// The week strip: a tap toggles a Schedule day, except the last one left.
+	// Pressing a segment keeps the focus where it is, like the Priority buttons.
+	$('.wrap').on('mousedown', '.board .card-week button', function(ev){
+		ev.preventDefault();
+	});
+
+	$('.wrap').on('click', '.board .card-week button', function(){
+		var $on = $(this).parent().children('[aria-pressed=true]');
+		if ($on.length == 1 && $on[0] == this)
+			return;
+		$(this).attr('aria-pressed', $(this).attr('aria-pressed') != 'true');
+	});
+
+	$('.wrap').on('change', '.board .sched-unit', function(){
+		$(this).closest('.card-schedule').toggleClass('sched-daily', this.value == 'daily');
+	});
+
 	// The Schedule as filled in on the line.
 	function scheduleLine($card)
 	{
-		return Schedule.make($card.find('.sched-every').val(), $card.find('.sched-unit').val(), $card.find('.sched-start').val());
+		var days = $card.find('.card-week button').map(function(){ return $(this).attr('aria-pressed') == 'true'; }).get();
+		return Schedule.make($card.find('.sched-every').val(), $card.find('.sched-unit').val(), $card.find('.sched-start').val(), days);
 	}
 
 	// Leaving edit mode saves; there's no cancel, and the menu's Undo takes it back.
@@ -4169,11 +4193,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=30"></script>
-<script src="js/celebrate.js?v=30"></script>
-<script src="js/ranks.js?v=30"></script>
-<script src="js/levelup.js?v=30"></script>
-<script src="js/xp.js?v=30"></script>
-<script src="js/sync.js?v=30"></script>
+<script src="js/cardmenu.js?v=35"></script>
+<script src="js/celebrate.js?v=35"></script>
+<script src="js/ranks.js?v=35"></script>
+<script src="js/levelup.js?v=35"></script>
+<script src="js/xp.js?v=35"></script>
+<script src="js/sync.js?v=35"></script>
 
 </html>

@@ -1,7 +1,8 @@
 // A Recurring Card's Schedule follows the calendar: every N days, weeks or
 // months from its start date, each occurrence counted from the start rather
 // than from the one before. Weeks keep the start's weekday; months keep its
-// day of the month, clamped to shorter months and back in longer ones.
+// day of the month, clamped to shorter months and back in longer ones. A daily
+// Schedule, {unit:'daily', start, days:[mon..sun]}, falls on its Schedule days.
 // The math is called inside the loaded page, with the clock faked before load.
 const assert = require('assert');
 const { openApp, sleep, fakeClock } = require('../lib');
@@ -17,6 +18,9 @@ const { openApp, sleep, fakeClock } = require('../lib');
     const onOrAfter = (sched, day) => page.evaluate((sched, day) => Schedule.onOrAfter(sched, day), sched, day);
     const after = (sched, day) => page.evaluate((sched, day) => Schedule.after(sched, day), sched, day);
     const firstDue = (sched) => page.evaluate((sched) => Schedule.firstDue(sched), sched);
+    // A daily Schedule, its Schedule days from Monday to Sunday.
+    const daily = (start, days) => ({ unit: 'daily', start, days });
+    const monThu = [true, true, true, true, false, false, false];
 
     try {
         // Today, by the faked clock.
@@ -63,6 +67,34 @@ const { openApp, sleep, fakeClock } = require('../lib');
         assert.strictEqual(await firstDue(s(1, 'weeks', '2028-02-02')), '2028-02-23', 'due today');
         assert.strictEqual(await firstDue(s(1, 'months', '2028-01-31')), '2028-02-29', 'due at the end of the month');
         assert.strictEqual(await firstDue(s(1, 'days', '2028-03-01')), '2028-03-01', 'a start in the future is the first');
+
+        // Daily: the first Schedule day. Feb 21 2028 is a Monday.
+        const week = ['2028-02-21', '2028-02-22', '2028-02-23', '2028-02-24', '2028-02-25', '2028-02-26', '2028-02-27'];
+        const office = daily('2028-02-01', monThu);
+        assert.deepStrictEqual(await Promise.all(week.map((d) => onOrAfter(office, d))),
+            ['2028-02-21', '2028-02-22', '2028-02-23', '2028-02-24', '2028-02-28', '2028-02-28', '2028-02-28'], 'Mon to Thu, on or after each day of a week');
+        assert.deepStrictEqual(await Promise.all(week.map((d) => after(office, d))),
+            ['2028-02-22', '2028-02-23', '2028-02-24', '2028-02-28', '2028-02-28', '2028-02-28', '2028-02-28'], 'Mon to Thu, strictly after each day of a week');
+        const sat = daily('2028-02-01', [false, false, false, false, false, true, false]);
+        assert.deepStrictEqual(await Promise.all(week.map((d) => onOrAfter(sat, d))),
+            ['2028-02-26', '2028-02-26', '2028-02-26', '2028-02-26', '2028-02-26', '2028-02-26', '2028-03-04'], 'a single Schedule day, on or after');
+        assert.deepStrictEqual(await Promise.all(week.map((d) => after(sat, d))),
+            ['2028-02-26', '2028-02-26', '2028-02-26', '2028-02-26', '2028-02-26', '2028-03-04', '2028-03-04'], 'a single Schedule day, strictly after');
+        const every = daily('2028-02-01', Array(7).fill(true));
+        assert.deepStrictEqual(await Promise.all(week.map((d) => onOrAfter(every, d))), week, 'all seven days, on or after');
+        assert.deepStrictEqual(await Promise.all(week.map((d) => after(every, d))), [...week.slice(1), '2028-02-28'], 'all seven days, strictly after');
+        assert.strictEqual(await onOrAfter(daily('2028-03-01', monThu), '2028-02-23'), '2028-03-01', 'a start in the future that is a Schedule day');
+        assert.strictEqual(await onOrAfter(daily('2028-03-03', monThu), '2028-02-23'), '2028-03-06', 'a start in the future that is not: the next Schedule day');
+        assert.strictEqual(await after(daily('2028-03-03', monThu), '2028-02-23'), '2028-03-06', 'strictly after, before the start');
+        assert.strictEqual(await firstDue(daily('2028-02-01', monThu)), '2028-02-23', 'a daily Card saved on a Schedule day is due today');
+
+        // Making a daily Schedule from typed input.
+        const make = (...args) => page.evaluate((args) => Schedule.make(...args), args);
+        assert.deepStrictEqual(await make(5, 'daily', '2028-02-01', monThu), daily('2028-02-01', monThu), 'daily keeps its Schedule days and carries no every');
+        assert.deepStrictEqual(await make(1, 'daily', '2028-02-01'), daily('2028-02-01', Array(7).fill(true)), 'no Schedule days: all seven');
+        assert.deepStrictEqual(await make(1, 'daily', '2028-02-01', [true, false]), daily('2028-02-01', Array(7).fill(true)), 'a malformed list: all seven');
+        assert.deepStrictEqual(await make(1, 'daily', '2028-02-01', Array(7).fill(false)), daily('2028-02-01', Array(7).fill(true)), 'no day picked: all seven');
+        assert.deepStrictEqual(await make(2, 'weeks', '2028-02-01', monThu), { every: 2, start: '2028-02-01', unit: 'weeks' }, 'other units carry no Schedule days');
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
