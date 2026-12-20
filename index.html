@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=36"></script>
+  <script src="js/accentColor.js?v=37"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=36">
+  <link rel="stylesheet" href="css/kanban.css?v=37">
 
 </head>
 <body>
@@ -242,15 +242,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=36"></script>
+<script src="extras/jquery-3.6.0.min.js?v=37"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=36"></script>
-<script src="js/schedule.js?v=36"></script>
-<script src="js/due.js?v=36"></script>
-<script src="js/checklist.js?v=36"></script>
-<script src="js/group.js?v=36"></script>
-<script src="js/playdeck.js?v=36"></script>
-<script src="js/autotrace.js?v=36"></script>
+<script src="js/priority.js?v=37"></script>
+<script src="js/schedule.js?v=37"></script>
+<script src="js/due.js?v=37"></script>
+<script src="js/checklist.js?v=37"></script>
+<script src="js/group.js?v=37"></script>
+<script src="js/playdeck.js?v=37"></script>
+<script src="js/autotrace.js?v=37"></script>
 
 <script type="text/javascript">
 
@@ -3035,8 +3035,9 @@
 	 *	The Step list: a sheet over the first Card's Step card, listing the whole
 	 *	Checklist. It is a layer in the stage, above the rail, with its own pointer
 	 *	handling, so the deck's drags never see it: a left drag over 60px closes it
-	 *	and the list scrolls by dragging. While it is open (playDeck.stepList) the
-	 *	stage ignores drags.
+	 *	and the list scrolls by dragging. The 28px strip of the Step card at its right
+	 *	closes it the same way (not in edit mode, and a tap there does nothing). While
+	 *	it is open (playDeck.stepList) the stage ignores all other drags.
 	 */
 	var PD_LIST_CLOSE_PX = 60, PD_LIST_TAP_PX = 10;
 	var pdListDrag = null;
@@ -3056,7 +3057,6 @@
 			$list.find('.pd-sl-read').append($('<div class=pd-sl-step>').toggleClass('pd-sl-past', i < now).toggleClass('pd-sl-current', i == now)
 				.append($('<span class=pd-sl-num>').text(i + 1), $('<span class=pd-sl-text>').text(step)));
 		});
-		$list.find('.pd-sl-read').append($('<div class=pd-sl-hint>').text('Tap a Step to edit \u00b7 swipe left to close'));
 		$list.append($('<div class=pd-sl-edit>').append(
 			$('<div class=pd-sl-bar>').append($('<button type=button class=pd-sl-cancel>').text('Cancel'), $('<button type=button class=pd-sl-save>').text('Save')),
 			$('<textarea class=pd-sl-box spellcheck=false aria-label="Checklist, one Step per line">')));
@@ -3085,6 +3085,16 @@
 		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, row: $(ev.target).closest('.pd-sl-step').index('.pd-sl-step') };
 	});
 
+	// A drag that starts on the strip: the sheet captures it, so it ends in the handlers above.
+	function startStripDrag(ev)
+	{
+		var list = playDeck.stepList;
+		if ($(list).hasClass('pd-sl-editing') || pdListDrag || ! ev.isPrimary)
+			return;
+		list.setPointerCapture(ev.pointerId);
+		pdListDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, strip: true };
+	}
+
 	$('body').on('pointerup', '.pd-steplist', function(e){
 		var ev = e.originalEvent, g = pdListDrag;
 		if (! g || ev.pointerId != g.id)
@@ -3093,7 +3103,7 @@
 		var dx = ev.clientX - g.x, dy = ev.clientY - g.y;
 		if (dx < -PD_LIST_CLOSE_PX && Math.abs(dx) > Math.abs(dy))
 			closeStepList();
-		else if (Math.hypot(dx, dy) < PD_LIST_TAP_PX)
+		else if (Math.hypot(dx, dy) < PD_LIST_TAP_PX && ! g.strip)
 			editStepList(g.row);
 	});
 
@@ -3280,7 +3290,13 @@
 
 	$('body').on('pointerdown', '.pd-stage', function(e){
 		var ev = e.originalEvent;
-		if (pdDrag || ! ev.isPrimary || playDeck.stepList) // one drag at a time, whatever device starts another; none under the Step list
+		if (playDeck.stepList) // under the Step list only its strip takes a drag
+		{
+			if (! $(ev.target).closest('.pd-steplist').length)
+				startStripDrag(ev);
+			return;
+		}
+		if (pdDrag || ! ev.isPrimary) // one drag at a time, whatever device starts another
 			return;
 		this.setPointerCapture(ev.pointerId);
 
@@ -4195,11 +4211,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=36"></script>
-<script src="js/celebrate.js?v=36"></script>
-<script src="js/ranks.js?v=36"></script>
-<script src="js/levelup.js?v=36"></script>
-<script src="js/xp.js?v=36"></script>
-<script src="js/sync.js?v=36"></script>
+<script src="js/cardmenu.js?v=37"></script>
+<script src="js/celebrate.js?v=37"></script>
+<script src="js/ranks.js?v=37"></script>
+<script src="js/levelup.js?v=37"></script>
+<script src="js/xp.js?v=37"></script>
+<script src="js/sync.js?v=37"></script>
 
 </html>
