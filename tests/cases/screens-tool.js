@@ -1,7 +1,8 @@
 // The screenshot tool (tests/tools/screens.js on web-test-kit's core) with the
 // board screens module: one desktop shot of the board and one phone shot per
 // List, each path printed; a seed's clock freezes the page's date; and a page
-// that throws fails the run with the page's error.
+// that throws fails the run with the page's error; a seed's `progress` is the
+// Checklist's progress in localStorage.
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -48,6 +49,18 @@ const board = { title: 'Shots', lists: [{ title: 'One', notes: [{ text: 'a' }] }
         fs.rmSync(dates, { force: true });
         fs.rmSync(ok.dir, { recursive: true, force: true });
     }
+
+    const withChecklist = { title: 'Shots', lists: [{ title: 'WIP', notes: [{ text: 'a', priority: 'recurring', wip: Date.now(), checklist: ['x', 'y', 'z'], checklistId: 'c1' }] }] };
+    const progress = { recs: { c1: { ticked: 2, open: true } }, showing: 'c1' };
+    const seen = await run(`
+        const spec = require(BOARD).boardScreens({ board: ${JSON.stringify(withChecklist)}, progress: ${JSON.stringify(progress)} });
+        spec.screens = [{ name: 'progress', sizes: ['phone'], run: async (page) => {
+            const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nullboard.checklist.1')));
+            if (JSON.stringify([saved.recs, saved.showing]) != ${JSON.stringify(JSON.stringify([progress.recs, progress.showing]))}) throw new Error('progress was ' + JSON.stringify(saved));
+        } }];
+        module.exports = spec;`);
+    fs.rmSync(seen.dir, { recursive: true, force: true });
+    assert.strictEqual(seen.code, 0, "the seed's progress is in localStorage:\n" + seen.err);
 
     const broken = await run(`
         const spec = require(BOARD).boardScreens({ board: ${JSON.stringify(board)} });
