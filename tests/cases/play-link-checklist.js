@@ -26,7 +26,16 @@ const ticked = (n) => `(${(n) => {
                 const $s = $('.pd-active.pd-step-open');
                 return $s.length ? $s.find('.pd-step').text() + ' / ' + $('.pd-count').text() : 'face';
             });
-            await check(app, shown);
+            const up = async () => {
+                const [x, y] = await app.page.evaluate(() => { const r = $('.pd-stage')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 200]; });
+                await app.page.mouse.move(x, y);
+                await app.page.mouse.down();
+                for (let i = 1; i <= 6; i++) { await app.page.mouse.move(x, y - 20 * i); await sleep(20); }
+                await app.page.mouse.up();
+                await sleep(550);
+                await app.page.waitForFunction(() => !$('.pd-stepping').length);
+            };
+            await check(app, shown, up);
             assert.deepStrictEqual(app.errors, [], 'no page errors');
         } finally {
             await app.close();
@@ -34,16 +43,23 @@ const ticked = (n) => `(${(n) => {
     };
 
     for (const earlier of [0, 2]) {
-        await run(earlier, async (app, shown) => {
+        await run(earlier, async (app, shown, up) => {
             const label = earlier ? ' with two Steps ticked earlier' : '';
             const first = await shown();
-            assert.ok(/shower/.test(first), 'the deck opens on Step 1' + label + ', got ' + first);
+            assert.strictEqual(first, 'shower / Step 1 of 3', 'the deck opens on Step 1' + label);
             assert.strictEqual(await app.page.evaluate(() => location.search), '', 'the play parameter is gone');
 
             await app.reload();
             await sleep(300);
             await settle(app.page);
             assert.strictEqual(await shown(), first, 'a reload resumes the deck on Step 1' + label);
+
+            await up();
+            assert.strictEqual(await shown(), 'clean house / Step 2 of 3', 'up ticks on to Step 2' + label);
+            await app.reload();
+            await sleep(300);
+            await settle(app.page);
+            assert.strictEqual(await shown(), 'clean house / Step 2 of 3', 'a reload resumes the deck on Step 2, not a replay of the link' + label);
             assert.deepStrictEqual(await app.page.evaluate(() => $('.wrap .board .wip-list .card').length), 1, 'and the link did not run again');
         });
     }
