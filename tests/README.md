@@ -2,6 +2,8 @@
 
 Run everything from this folder (`cd tests`). `run.sh` and `lint.sh` run `npm install` by themselves when `node_modules` is missing or its web-test-kit is not the pinned version (`ensure-kit.sh`). CI is the gate: its required check, `kit / test`, joins the E2E cases in 4 shards (web-test-kit's shared workflow) with the app's extra jobs: lint, sync in 3 shards and the runner self-test.
 
+**Docs-only pushes skip the suite.** The workflow passes `docs-paths: '*.md'` to the kit, so a push whose every changed file is an existing file that was only modified and is a Markdown file (`README.md`, `AGENTS.md`, `GLOSSARY.md`, `CODING_STANDARDS.md`, `docs/**/*.md`, this file) skips the shards and extra jobs, and `kit / test` still passes. An added, deleted or renamed file never counts as docs, and neither does anything else, including the scripts under `docs/prod-tools/`: then everything runs. A manual run always runs the suite. No test, lint check or deploy step reads a Markdown file, which is why these patterns are safe; keep it so, or narrow `docs-paths` in `.github/workflows/tests.yml`.
+
 A run can take minutes, and a slow one is not stuck. Wait for it to finish, in the foreground or in one blocking wait, instead of stopping it. Rough times on CI: lint about 15 seconds, a case shard under a minute, `check-runner.sh` about 2 minutes, `sync.sh` about 3.5 minutes (a CI sync shard about 1.5) and `all.sh` about 3 minutes. Locally they take longer, plus any wait for the machine-wide lock while another run holds it.
 
 ## The E2E cases: `run.sh`
