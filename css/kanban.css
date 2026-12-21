@@ -1115,6 +1115,26 @@ button {
 	pointer-events: none;
 }
 
+/* A short message over the board, such as a Play link that names no Card */
+.flash {
+	position: fixed;
+	left: 50%;
+	transform: translateX(-50%);
+	top: calc(12px + env(safe-area-inset-top, 0px));
+	zoom: var(--ui);
+	z-index: 6;
+	max-width: calc(100% - 32px);
+	box-sizing: border-box;
+	padding: 8px 14px;
+	border-radius: 12px;
+	background: #0d0d1a;
+	border: 1px solid #2a2a3a;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+	color: #e6e6f2;
+	font-size: 13px;
+	pointer-events: none;
+}
+
 /* Level, rank and insignia, centered above the XP bar */
 .level-badge {
 	display: flex;
