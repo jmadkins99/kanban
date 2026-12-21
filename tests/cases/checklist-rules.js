@@ -57,7 +57,7 @@ const SWIPE = [
 // showing: the id of the Card whose Step card the deck was showing, or null, place: the deck's position in WIP
 // while it is open, or null } (null for none yet).
 // actions: { type: 'swipe', id, dir, count } (Checklist.swipe's result plus the new state), 'shown' (the deck
-// landed on the Card id at position at, or on one with no Checklist: id null), 'done' and 'edited' (id's record
+// landed on the Card id at position at, or on one with no Checklist: id null), 'played' (a Play link opened the Card id: its record is no Steps ticked, open, and it is the one showing), 'done' and 'edited' (id's record
 // is dropped), 'closed' (EXIT, Back or WIP emptied: the showing flag and the place go). → { state, view?, step? }
 const R = (recs, showing, place) => ({ recs, showing, place: place === undefined ? null : place });
 const sw = (id, dir, count) => ({ type: 'swipe', id, dir, count: count || 3 });
@@ -85,6 +85,10 @@ const PROGRESS = [
         { state: R({ a: { ticked: 1, open: true } }, 'a') }],
     ['an edited Checklist drops its old record', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'edited', id: 'a' }, { state: R({}, null) }],
     ['done and edited for an id with no record change nothing', R({ a: { ticked: 1, open: true } }, 'a'), { type: 'done', id: 'zz' }, { state: R({ a: { ticked: 1, open: true } }, 'a') }],
+    ['a Play link on a Card with no record gives it Step 1 open and notes it showing', null, { type: 'played', id: 'a' }, { state: R({ a: { ticked: 0, open: true } }, 'a') }],
+    ['a Play link resets earlier ticks to none, open', R({ a: { ticked: 2, open: false } }, null, 1), { type: 'played', id: 'a' }, { state: R({ a: { ticked: 0, open: true } }, 'a', 1) }],
+    ['a Play link takes the showing flag from another Card and leaves its record', R({ a: { ticked: 1, open: true }, b: { ticked: 2, open: false } }, 'a'), { type: 'played', id: 'b' },
+        { state: R({ a: { ticked: 1, open: true }, b: { ticked: 0, open: true } }, 'b') }],
     ['closing the deck clears the showing flag and the place, not the records', R({ a: { ticked: 1, open: true } }, 'a', 1), { type: 'closed' }, { state: R({ a: { ticked: 1, open: true } }, null) }],
 ];
 
