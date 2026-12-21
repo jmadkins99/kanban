@@ -27,7 +27,7 @@ const lists = (backlog, todo, wip, done) => [
             await settle(app.page);
             const page = app.page;
             const names = (i) => page.evaluate((i) => $('.wrap .board .list').eq(i).find('.card').map((_, c) => getText($(c).find('.text'))).get(), i);
-            const deckOn = () => page.evaluate(() => $('.play-deck-layer:visible').length ? getText($(playDeck.cards[playDeck.index]).find('.text')) : null);
+            const deckOn = () => page.evaluate(() => $('.play-deck-layer:visible').length ? $('.pd-slot.pd-active .pd-name').text() : null);
             const saved = (text) => page.evaluate((t) => { for (const l of NB.board.lists) for (const n of l.notes) if (n.text == t) return JSON.parse(JSON.stringify(n)); return null; }, text);
             const search = () => page.evaluate(() => location.search);
             await check({ page, app, names, deckOn, saved, search });
@@ -43,8 +43,7 @@ const lists = (backlog, todo, wip, done) => [
         [inWip('first', 1), inWip('second', 2)], []), async ({ page, app, names, deckOn, saved, search }) => {
         assert.deepStrictEqual(await names(2), ['first', 'second', 'Office routine'], 'in WIP at its usual place');
         assert.deepStrictEqual(await names(0), [], 'gone from Backlog');
-        assert.strictEqual(await deckOn(), 'Office routine', 'the deck opens on it');
-        assert.strictEqual(await page.evaluate(() => playDeck.index), 2, 'at its place in WIP, not WIP\'s top');
+        assert.strictEqual(await deckOn(), 'Office routine', 'the deck opens on it, not on WIP\'s top');
         assert.strictEqual((await saved('Office routine')).wip, NOW, 'its WIP timer started');
         assert.strictEqual((await saved('Office routine')).arrival, NOW, 'and it arrived now');
         assert.strictEqual(await search(), '', 'the play parameter is gone');
@@ -71,10 +70,9 @@ const lists = (backlog, todo, wip, done) => [
     });
 
     // A Card already in WIP stays, its timer keeps running and the deck opens on it, not on WIP's top.
-    await run('?play=second', lists([], [], [inWip('first', 1), inWip('second', 2, { wip: NOW - 5 * HOUR }), inWip('third', 3)], []), async ({ page, names, deckOn, saved }) => {
+    await run('?play=second', lists([], [], [inWip('first', 1), inWip('second', 2, { wip: NOW - 5 * HOUR }), inWip('third', 3)], []), async ({ names, deckOn, saved }) => {
         assert.deepStrictEqual(await names(2), ['first', 'second', 'third'], 'WIP is as it was');
         assert.strictEqual(await deckOn(), 'second', 'the deck opens on it');
-        assert.strictEqual(await page.evaluate(() => playDeck.index), 1, 'at its place');
         const n = await saved('second');
         assert.strictEqual(n.wip, NOW - 5 * HOUR, 'its WIP timer is not reset');
         assert.strictEqual(n.arrival, 2, 'and it did not arrive again');

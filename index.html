@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=42"></script>
+  <script src="js/accentColor.js?v=44"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=42">
+  <link rel="stylesheet" href="css/kanban.css?v=44">
 
 </head>
 <body>
@@ -242,16 +242,16 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=42"></script>
+<script src="extras/jquery-3.6.0.min.js?v=44"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=42"></script>
-<script src="js/schedule.js?v=42"></script>
-<script src="js/due.js?v=42"></script>
-<script src="js/checklist.js?v=42"></script>
-<script src="js/playlink.js?v=42"></script>
-<script src="js/group.js?v=42"></script>
-<script src="js/playdeck.js?v=42"></script>
-<script src="js/autotrace.js?v=42"></script>
+<script src="js/priority.js?v=44"></script>
+<script src="js/schedule.js?v=44"></script>
+<script src="js/due.js?v=44"></script>
+<script src="js/checklist.js?v=44"></script>
+<script src="js/playlink.js?v=44"></script>
+<script src="js/group.js?v=44"></script>
+<script src="js/playdeck.js?v=44"></script>
+<script src="js/autotrace.js?v=44"></script>
 
 <script type="text/javascript">
 
@@ -3250,6 +3250,14 @@
 		$('<div class="flash" role="status">').text(text).data('until', Date.now() + FLASH_MS).appendTo('body');
 	}
 
+	function moveCardAndSave($card, $to, fromDone)
+	{
+		moveCardTo($card, $to);
+		applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
+		cardMoved($card, fromDone);
+		saveBoard();
+	}
+
 	function openPlayLink()
 	{
 		var text = playLinkText();
@@ -3271,10 +3279,7 @@
 		if (! $wip.has($card).length)
 		{
 			var fromDone = $lists[found.list].hasClass('done-list');
-			moveCardTo($card, $wip);
-			applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
-			cardMoved($card, fromDone);
-			saveBoard();
+			moveCardAndSave($card, $wip, fromDone);
 		}
 		var checklistId = cardMeta($card).checklistId;
 		if (checklistId)
@@ -4019,10 +4024,6 @@
 	showBoard(true);
 	if (playLinkText() === null)
 		resumePlayDeck();
-	$(function(){ // once every script is in: it saves the board. Signed in, after the cloud's board, as Auto-submit does
-		var ready = window.cloudSync ? cloudSync.ready : Promise.resolve();
-		ready.then(function(state){ return state == 'signed-in' && cloudSync.boardFresh; }).then(openPlayLink);
-	});
 
 	//
 	setInterval(adjustListScroller, 100);
@@ -4231,6 +4232,7 @@
 				if (! $('.wrap .board .editing').length) moveDueToTodo();
 			};
 			tick();
+			openPlayLink(); // after yesterday is filed, so the Card it plays is moved from where filing left it
 			setInterval(tick, 60000);
 			document.addEventListener('visibilitychange', function(){ if (! document.hidden) tick(); }); // waking from sleep
 		});
@@ -4272,10 +4274,7 @@
 				var $to = dir < 0 ? $list.prev('.list') : $list.next('.list');
 				if (! $to.length) return;
 				var fromDone = $list.hasClass('done-list');
-				moveCardTo($card, $to);
-				applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
-				cardMoved($card, fromDone);
-				saveBoard();
+				moveCardAndSave($card, $to, fromDone);
 			},
 			onEdit: function(card){
 				startEditing($(card).find('.text'));
@@ -4285,11 +4284,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=42"></script>
-<script src="js/celebrate.js?v=42"></script>
-<script src="js/ranks.js?v=42"></script>
-<script src="js/levelup.js?v=42"></script>
-<script src="js/xp.js?v=42"></script>
-<script src="js/sync.js?v=42"></script>
+<script src="js/cardmenu.js?v=44"></script>
+<script src="js/celebrate.js?v=44"></script>
+<script src="js/ranks.js?v=44"></script>
+<script src="js/levelup.js?v=44"></script>
+<script src="js/xp.js?v=44"></script>
+<script src="js/sync.js?v=44"></script>
 
 </html>

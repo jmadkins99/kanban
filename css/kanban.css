@@ -1115,6 +1115,7 @@ button {
 	pointer-events: none;
 }
 
+/* @section flash */
 /* A short message over the board, such as a Play link that names no Card */
 .flash {
 	position: fixed;
