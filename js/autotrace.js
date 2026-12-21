@@ -25,7 +25,7 @@
  *               was waiting with it; { text } for a Card editor save that
  *               couldn't be applied on the cloud's board (its Card or List
  *               was gone there; see js/cardedit.js)
- *   edit merged  Card editor saves not sent yet were applied on top of the
+ *   edit merged  Card editor saves not in a write the cloud accepted were applied on top of the
  *               cloud's board as it landed (the `replaced` that follows),
  *               which then goes up with them  { cards: how many }
  *

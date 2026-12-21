@@ -36,8 +36,8 @@
  *	  as a write made on it, so a Card typed while the other device's
  *	  save landed is kept, and wins over that device's change to the same
  *	  Card (#231). So are the ones in a write the cloud refused. One whose
- *	  Card or List the other device deleted, or whose Card it can't
- *	  match (see js/cardedit.js), is dropped.
+ *	  List is gone, or whose Card it can't match (as when the other device
+ *	  deleted it; see js/cardedit.js), is dropped.
  *	- "Made on" goes by content, not by rev: a cloud board whose content
  *	  matches the board this device's board was made from counts as its
  *	  base, whichever device wrote it. So when two devices save the same
@@ -283,7 +283,10 @@
 				// edit to end (the write went up as the page was hidden): it
 				// won't come again, so it's taken once the edit ends.
 				if (stale && waiting)
+				{
 					synced = waiting;
+					applyBoard(waiting);
+				}
 			});
 		}
 

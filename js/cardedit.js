@@ -1,6 +1,6 @@
 /* The Card edit module: puts Card editor edits back on a board they weren't
  * made on. When the cloud's board lands over this device's while an edit's
- * save hasn't gone up yet (js/sync.js, applyBoard), the edits are applied on
+ * save isn't in a write the cloud accepted (js/sync.js, applyBoard), the edits are applied on
  * top of the cloud's board, so neither device's change is lost (#231). It
  * never touches the page or reads the clock. Needs no other module.
  *
@@ -26,9 +26,9 @@
  *   List's Cards 1, 2, 3, so other Lists hold the same ones). So when the
  *   other device changed the same Card's text or its other fields, the edit
  *   wins; when it changed its text and its Priority (a new arrival), the
- *   Card isn't found and the edit is dropped. With two Cards of the same
- *   text, the first is taken, even when the other device deleted the one
- *   edited. A new Card (no
+ *   Card is usually not found and the edit is dropped. Failing an exact
+ *   match, the first Card with the same text is taken, even when the other
+ *   device deleted the one edited. A new Card (no
  *   `before`) takes nothing out. An edit is dropped when its `before` isn't
  *   on the board (the other device deleted the Card) or no List has its
  *   title (the other device renamed or deleted the List).
