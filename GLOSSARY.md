@@ -65,6 +65,15 @@ card, where the Checklist can be edited, one Step per line, without leaving
 the deck. Changing the Checklist starts it over from its first Step.
 _Avoid_: Checklist panel, routine view, preview
 
+**Play link**:
+A web address that names a Card, with underscores for the spaces in its
+Name, matched to the whole Name in any case. Opening it moves that Card to
+WIP from whichever List it's in (WIP first, then To-Do, Backlog and Done
+when several share the Name) and opens the Play deck on it, at its first
+Step when it has a Checklist. A Name that matches no Card opens the board as
+usual, with a message saying so.
+_Avoid_: Playmode URL, deep link
+
 **Arrival**:
 The moment a Card entered the List it's in now. It decides the Card's place
 among Cards of the same Priority.

@@ -344,6 +344,46 @@ scenario('stale save sent next open', 1, () =>
         assert.strictEqual(await ready(b.page), 'signed-in');
     }));
 
+// A Play link opened on a device that missed A's move waits for the cloud's board:
+// B is offline while A moves a Card to To-Do, then reopens at ?play=<that Card> with its
+// listener held back for 3 s. Acting on its own stale board, B would move the Card from
+// Backlog and the cloud would refuse that write; waiting, B moves it from To-Do into WIP and
+// the move reaches the cloud.
+scenario('play link waits', 2, async () => {
+    await freshBoard();
+    await a.page.evaluate(() => { NB.board.lists[2].title = 'WIP'; showBoard(true); saveBoard(); });
+    await waitFor(b.page, (t) => NB.board.lists[2].title == t, 'WIP');
+    await b.page.evaluate(() => firebase.firestore().disableNetwork());
+    const t = await a.page.evaluate(() => NB.board.lists[0].notes[NB.board.lists[0].notes.length - 1].text);
+    await moveCard(a.page, 0, -1, 1);
+    await waitFor(a.page, (t) => firebase.firestore().doc('users/' + firebase.auth().currentUser.uid + '/kanban/board')
+        .get({ source: 'server' }).then((s) => s.data().lists[1].notes.some((n) => n.text == t)), t);
+    const hold = await b.page.evaluateOnNewDocument(() => {
+        const fetch = window.fetch;
+        let until = null;
+        window.fetch = function (req) {
+            if (! String(req && req.url || req).includes('/Listen/channel')) return fetch.apply(this, arguments);
+            if (until == null) until = Date.now() + 3000;
+            const wait = until - Date.now();
+            if (wait <= 0) return fetch.apply(this, arguments);
+            return new Promise((r) => setTimeout(r, wait)).then(() => fetch.apply(this, arguments));
+        };
+    });
+    const url = new URL(b.page.url());
+    url.search = '?play=' + encodeURIComponent(t.replace(/ /g, '_'));
+    await b.page.goto(url.href, { waitUntil: 'load' });
+    await b.page.removeScriptToEvaluateOnNewDocument(hold.identifier);
+    assert.strictEqual(await ready(b.page), 'signed-in');
+    await waitFor(b.page, (t) => NB.board.lists[2].notes.some((n) => n.text == t), t);
+    assert.ok(await b.page.evaluate(() => $('.play-deck-layer:visible').length > 0), 'the deck opens on it');
+    assert.strictEqual(await b.page.evaluate(() => location.search), '', 'the play parameter is gone');
+    await waitFor(a.page, (t) => NB.board.lists[2].notes.some((n) => n.text == t), t);
+    for (let i = 0; i < 50 && ! has((await cloudBoard(a.page)).lists, 2, t); i++) await new Promise((r) => setTimeout(r, 200));
+    const lists = (await cloudBoard(a.page)).lists;
+    assert.ok(has(lists, 2, t), "the move reaches the cloud, and A sees it");
+    assert.ok(! has(lists, 0, t) && ! has(lists, 1, t), 'and the Card is in WIP only');
+});
+
 scenario('same board saved on both', 2, async () => {
     await freshBoard();
     // A and B save the same board, B's write lands first, and A saves
