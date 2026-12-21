@@ -76,7 +76,7 @@ async function serveSdkLocally(page) {
 // accepted, as a user clicking OK would. Then the demo board replaces the
 // first-visit board, unless `demo: false`. `root` serves the app from
 // another folder, such as a worktree of an older commit (sync/skew.js).
-async function openApp(seed, { demo = true, root = ROOT } = {}) {
+async function openApp(seed, { demo = true, root = ROOT, query = '' } = {}) {
     const server = await serve({ root });
     const errors = [];
     let browser;
@@ -87,7 +87,7 @@ async function openApp(seed, { demo = true, root = ROOT } = {}) {
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('dialog', (d) => d.accept());
         for (const s of [].concat(seed || [])) await page.evaluateOnNewDocument(s);
-        const url = `${server.url}/index.html`;
+        const url = `${server.url}/index.html${query}`;
         await page.goto(url, { waitUntil: 'load' });
         await boardShown(page);
         if (demo) {

@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=39"></script>
+  <script src="js/accentColor.js?v=44"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=39">
+  <link rel="stylesheet" href="css/kanban.css?v=44">
 
 </head>
 <body>
@@ -242,15 +242,16 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=39"></script>
+<script src="extras/jquery-3.6.0.min.js?v=44"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=39"></script>
-<script src="js/schedule.js?v=39"></script>
-<script src="js/due.js?v=39"></script>
-<script src="js/checklist.js?v=39"></script>
-<script src="js/group.js?v=39"></script>
-<script src="js/playdeck.js?v=39"></script>
-<script src="js/autotrace.js?v=39"></script>
+<script src="js/priority.js?v=44"></script>
+<script src="js/schedule.js?v=44"></script>
+<script src="js/due.js?v=44"></script>
+<script src="js/checklist.js?v=44"></script>
+<script src="js/playlink.js?v=44"></script>
+<script src="js/group.js?v=44"></script>
+<script src="js/playdeck.js?v=44"></script>
+<script src="js/autotrace.js?v=44"></script>
 
 <script type="text/javascript">
 
@@ -1539,6 +1540,7 @@
 	function tickTimers()
 	{
 		showToday(); // turns over at midnight
+		$('.flash').filter(function(){ return Date.now() >= $(this).data('until'); }).remove();
 		var moment = dueMoment();
 		$('.wrap .board .list').each(function(){
 			var wip = $(this).hasClass('wip-list');
@@ -3229,6 +3231,61 @@
 			openPlayDeck($wip, r.at, true);
 	}
 
+	// @section Play link
+	// A Play link, ?play=<name>, opens the app on that Card in the Play deck
+	// (PlayLink.find picks it). The Card enters WIP as a Card menu move does, unless it
+	// is there already, and the deck opens on its place in WIP. Runs once as the app opens,
+	// in place of resumePlayDeck. The parameter is taken out of the address bar however it went.
+	function playLinkText()
+	{
+		return new URL(location.href).searchParams.get('play');
+	}
+
+	// A short message over the board, taken down by tickTimers once its time is up.
+	var FLASH_MS = 5000;
+
+	function flash(text)
+	{
+		$('.flash').remove();
+		$('<div class="flash" role="status">').text(text).data('until', Date.now() + FLASH_MS).appendTo('body');
+	}
+
+	function moveCardAndSave($card, $to, fromDone)
+	{
+		moveCardTo($card, $to);
+		applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
+		cardMoved($card, fromDone);
+		saveBoard();
+	}
+
+	function openPlayLink()
+	{
+		var text = playLinkText();
+		if (text === null)
+			return;
+		var url = new URL(location.href);
+		url.searchParams.delete('play');
+		history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+
+		var $lists = $('.wrap .board .list').toArray().map(function(l){ return $(l); });
+		var found = PlayLink.find(text, $lists.map(function($l){
+			return { role: listWhere($l).role, names: $l.find('.card').toArray().map(function(c){ return getText($(c).find('.text')); }) };
+		}));
+		var $wip = $('.wrap .board .wip-list');
+		if (! found || ! $wip.length)
+			return flash("No Card named '" + text.replace(/_/g, ' ') + "'");
+
+		var $card = $lists[found.list].find('.card').eq(found.index);
+		if (! $wip.has($card).length)
+		{
+			var fromDone = $lists[found.list].hasClass('done-list');
+			moveCardAndSave($card, $wip, fromDone);
+		}
+		var checklistId = cardMeta($card).checklistId;
+		if (checklistId)
+			pdProgress({ type: 'played', id: checklistId });
+		openPlayDeck($wip, $wip.find('.card').index($card));
+	}
 
 	/*
 	 *	The pointer gesture: a drag on the stage, finger or mouse, ported from
@@ -3965,7 +4022,8 @@
 	}
 
 	showBoard(true);
-	resumePlayDeck();
+	if (playLinkText() === null)
+		resumePlayDeck();
 
 	//
 	setInterval(adjustListScroller, 100);
@@ -4174,6 +4232,7 @@
 				if (! $('.wrap .board .editing').length) moveDueToTodo();
 			};
 			tick();
+			openPlayLink(); // after yesterday is filed, so the Card it plays is moved from where filing left it
 			setInterval(tick, 60000);
 			document.addEventListener('visibilitychange', function(){ if (! document.hidden) tick(); }); // waking from sleep
 		});
@@ -4215,10 +4274,7 @@
 				var $to = dir < 0 ? $list.prev('.list') : $list.next('.list');
 				if (! $to.length) return;
 				var fromDone = $list.hasClass('done-list');
-				moveCardTo($card, $to);
-				applyDue($card, Due.moved(cardMeta($card), dueWhere($card), dueMoment()));
-				cardMoved($card, fromDone);
-				saveBoard();
+				moveCardAndSave($card, $to, fromDone);
 			},
 			onEdit: function(card){
 				startEditing($(card).find('.text'));
@@ -4228,11 +4284,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=39"></script>
-<script src="js/celebrate.js?v=39"></script>
-<script src="js/ranks.js?v=39"></script>
-<script src="js/levelup.js?v=39"></script>
-<script src="js/xp.js?v=39"></script>
-<script src="js/sync.js?v=39"></script>
+<script src="js/cardmenu.js?v=44"></script>
+<script src="js/celebrate.js?v=44"></script>
+<script src="js/ranks.js?v=44"></script>
+<script src="js/levelup.js?v=44"></script>
+<script src="js/xp.js?v=44"></script>
+<script src="js/sync.js?v=44"></script>
 
 </html>

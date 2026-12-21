@@ -35,6 +35,8 @@
  *     { type: 'swipe', id, dir, count }  Checklist.swipe on that Card's record
  *     { type: 'shown', id, at }  the deck landed on Card id at position at (id
  *                                null: a Card with no Checklist)
+ *     { type: 'played', id } a Play link opened the Card: its record becomes no
+ *                            Steps ticked, Step card open, and it is the one showing
  *     { type: 'done', id }   the Card entered Done
  *     { type: 'edited', id } the Card's Checklist was edited; id is the old one
  *     { type: 'closed' }     EXIT, Back, or WIP emptied under the deck
@@ -114,6 +116,10 @@
       case 'shown':
         showing = action.id !== null && recs[action.id] && recs[action.id].open ? action.id : null;
         place = action.at;
+        break;
+      case 'played':
+        recs[action.id] = { ticked: 0, open: true };
+        showing = action.id;
         break;
       case 'done':
       case 'edited':
