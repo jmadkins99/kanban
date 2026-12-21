@@ -1120,14 +1120,14 @@ button {
 	position: fixed;
 	left: 50%;
 	transform: translateX(-50%);
-	bottom: calc(16px + var(--xp-height) + env(safe-area-inset-bottom, 0px));
+	top: calc(12px + env(safe-area-inset-top, 0px));
 	zoom: var(--ui);
-	z-index: 4;
+	z-index: 6;
 	max-width: calc(100% - 32px);
 	box-sizing: border-box;
 	padding: 8px 14px;
 	border-radius: 12px;
-	background: rgba(13, 13, 26, 0.92);
+	background: #0d0d1a;
 	border: 1px solid #2a2a3a;
 	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
 	color: #e6e6f2;
