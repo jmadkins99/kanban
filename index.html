@@ -4006,7 +4006,10 @@
 	showBoard(true);
 	if (playLinkText() === null)
 		resumePlayDeck();
-	$(openPlayLink); // once every script is in: it saves the board
+	$(function(){ // once every script is in: it saves the board. Signed in, after the cloud's board, as Auto-submit does
+		var ready = window.cloudSync ? cloudSync.ready : Promise.resolve();
+		ready.then(function(state){ return state == 'signed-in' && cloudSync.boardFresh; }).then(openPlayLink);
+	});
 
 	//
 	setInterval(adjustListScroller, 100);
