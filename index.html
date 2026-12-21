@@ -3276,6 +3276,9 @@
 			cardMoved($card, fromDone);
 			saveBoard();
 		}
+		var checklistId = cardMeta($card).checklistId;
+		if (checklistId)
+			pdProgress({ type: 'played', id: checklistId });
 		openPlayDeck($wip, $wip.find('.card').index($card));
 	}
 
