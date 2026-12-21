@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=40"></script>
+  <script src="js/accentColor.js?v=42"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=40">
+  <link rel="stylesheet" href="css/kanban.css?v=42">
 
 </head>
 <body>
@@ -242,16 +242,16 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=40"></script>
+<script src="extras/jquery-3.6.0.min.js?v=42"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=40"></script>
-<script src="js/schedule.js?v=40"></script>
-<script src="js/due.js?v=40"></script>
-<script src="js/checklist.js?v=40"></script>
-<script src="js/playlink.js?v=40"></script>
-<script src="js/group.js?v=40"></script>
-<script src="js/playdeck.js?v=40"></script>
-<script src="js/autotrace.js?v=40"></script>
+<script src="js/priority.js?v=42"></script>
+<script src="js/schedule.js?v=42"></script>
+<script src="js/due.js?v=42"></script>
+<script src="js/checklist.js?v=42"></script>
+<script src="js/playlink.js?v=42"></script>
+<script src="js/group.js?v=42"></script>
+<script src="js/playdeck.js?v=42"></script>
+<script src="js/autotrace.js?v=42"></script>
 
 <script type="text/javascript">
 
@@ -1540,6 +1540,7 @@
 	function tickTimers()
 	{
 		showToday(); // turns over at midnight
+		$('.flash').filter(function(){ return Date.now() >= $(this).data('until'); }).remove();
 		var moment = dueMoment();
 		$('.wrap .board .list').each(function(){
 			var wip = $(this).hasClass('wip-list');
@@ -3240,6 +3241,15 @@
 		return new URL(location.href).searchParams.get('play');
 	}
 
+	// A short message over the board, taken down by tickTimers once its time is up.
+	var FLASH_MS = 5000;
+
+	function flash(text)
+	{
+		$('.flash').remove();
+		$('<div class="flash" role="status">').text(text).data('until', Date.now() + FLASH_MS).appendTo('body');
+	}
+
 	function openPlayLink()
 	{
 		var text = playLinkText();
@@ -3255,7 +3265,7 @@
 		}));
 		var $wip = $('.wrap .board .wip-list');
 		if (! found || ! $wip.length)
-			return;
+			return flash("No Card named '" + text.replace(/_/g, ' ') + "'");
 
 		var $card = $lists[found.list].find('.card').eq(found.index);
 		if (! $wip.has($card).length)
@@ -4269,11 +4279,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=40"></script>
-<script src="js/celebrate.js?v=40"></script>
-<script src="js/ranks.js?v=40"></script>
-<script src="js/levelup.js?v=40"></script>
-<script src="js/xp.js?v=40"></script>
-<script src="js/sync.js?v=40"></script>
+<script src="js/cardmenu.js?v=42"></script>
+<script src="js/celebrate.js?v=42"></script>
+<script src="js/ranks.js?v=42"></script>
+<script src="js/levelup.js?v=42"></script>
+<script src="js/xp.js?v=42"></script>
+<script src="js/sync.js?v=42"></script>
 
 </html>
