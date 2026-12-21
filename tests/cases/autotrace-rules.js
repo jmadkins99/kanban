@@ -47,7 +47,7 @@ const FORMAT = [
             const junk = AutoTrace.read();
             AutoTrace.log('after junk');
             return { none, first: kept[0], last: kept[kept.length - 1], count: kept.length, junk, afterJunk: AutoTrace.read().map((e) => e.ev) };
-        }), { none: [], first: 5, last: 64, count: 60, junk: [], afterJunk: ['after junk'] }, 'log keeps the newest MAX; an unreadable trace starts over');
+        }), { none: [], first: 5, last: 204, count: 200, junk: [], afterJunk: ['after junk'] }, 'log keeps the newest MAX; an unreadable trace starts over');
 
         assert.deepStrictEqual(app.errors, [], 'no page errors');
     } finally {
