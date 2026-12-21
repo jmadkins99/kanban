@@ -17,6 +17,10 @@
  *               `replaced`
  *   replaced    the cloud's board landed over this device's  { day, done }
  *   restored    the page came back from the back-forward cache  { day }
+ *   card saved  the Card editor saved a Card's change  { text: its first 40 characters }
+ *   edit dropped  a save this device made, not sent yet, was overwritten by
+ *               the cloud's board landing (the `replaced` that follows); it's
+ *               kept only in Undo
  *
  * AutoTrace.add(list, event, max)  list with event appended, keeping only
  *   the newest max events; list is not changed
@@ -30,7 +34,7 @@
 (function () {
 
 	var KEY = 'nullboard.autoSubmitTrace';
-	var MAX = 60;
+	var MAX = 200; // Card saves are traced too, so keep a few days of them
 
 	function add(list, event, max)
 	{

@@ -283,6 +283,8 @@
 				// is still batched was made on an older board than the
 				// cloud's, so the rules would refuse it: it's overwritten
 				// here, kept only in Undo.
+				if (timer)
+					AutoTrace.log('edit dropped', {});
 				clearTimeout(timer);
 				timer = null;
 

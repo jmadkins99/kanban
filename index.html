@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=39"></script>
+  <script src="js/accentColor.js?v=40"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=39">
+  <link rel="stylesheet" href="css/kanban.css?v=40">
 
 </head>
 <body>
@@ -242,15 +242,15 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=39"></script>
+<script src="extras/jquery-3.6.0.min.js?v=40"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=39"></script>
-<script src="js/schedule.js?v=39"></script>
-<script src="js/due.js?v=39"></script>
-<script src="js/checklist.js?v=39"></script>
-<script src="js/group.js?v=39"></script>
-<script src="js/playdeck.js?v=39"></script>
-<script src="js/autotrace.js?v=39"></script>
+<script src="js/priority.js?v=40"></script>
+<script src="js/schedule.js?v=40"></script>
+<script src="js/due.js?v=40"></script>
+<script src="js/checklist.js?v=40"></script>
+<script src="js/group.js?v=40"></script>
+<script src="js/playdeck.js?v=40"></script>
+<script src="js/autotrace.js?v=40"></script>
 
 <script type="text/javascript">
 
@@ -2513,6 +2513,12 @@
 		return false;
 	});
 
+	// And so does the page going away with it open: a phone switching apps
+	// may throw the tab away, and the Card typed so far with it. These run
+	// before sync's own hide handlers (added on sign-in), so the save goes up.
+	document.addEventListener('visibilitychange', function(){ if (document.hidden) leaveCardEditor(); });
+	window.addEventListener('pagehide', leaveCardEditor);
+
 	// Esc and a plain Tab too, wherever the focus is while it's open: in the
 	// name, the Schedule line, or nowhere after a click on a blank part of it.
 	// And Enter when the focus isn't in one of its inputs or buttons (the
@@ -2721,6 +2727,8 @@
 
 			updatePageTitle();
 			saveBoard();
+			if ($item.hasClass('card'))
+				AutoTrace.log('card saved', { text: text_now.slice(0, 40) });
 		}
 
 		//
@@ -4228,11 +4236,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=39"></script>
-<script src="js/celebrate.js?v=39"></script>
-<script src="js/ranks.js?v=39"></script>
-<script src="js/levelup.js?v=39"></script>
-<script src="js/xp.js?v=39"></script>
-<script src="js/sync.js?v=39"></script>
+<script src="js/cardmenu.js?v=40"></script>
+<script src="js/celebrate.js?v=40"></script>
+<script src="js/ranks.js?v=40"></script>
+<script src="js/levelup.js?v=40"></script>
+<script src="js/xp.js?v=40"></script>
+<script src="js/sync.js?v=40"></script>
 
 </html>
