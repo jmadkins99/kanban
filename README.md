@@ -126,3 +126,4 @@ the documents the app uses. They're deployed by hand after they merge, with
 ## License
 
 Nullboard's 2-clause BSD license with the Commons Clause, see [LICENSE](LICENSE).
+
