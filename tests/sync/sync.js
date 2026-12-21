@@ -279,6 +279,29 @@ scenario('same card in progress', 3, async () => {
         ! holdsText(lists, was) && ! lists.some((l) => l.notes.some((n) => n.priority == 'critical')), "A's edit");
 });
 
+scenario('hidden in progress', 1, async () => {
+    await freshBoard();
+    // A's page is hidden (a phone switching apps) while the cloud's board
+    // waits for A's edit: the editor saves and its write, made on the older
+    // board, goes up at once and is refused. The edit is still applied on
+    // top of B's board as it lands.
+    await a.page.setViewport({ width: 1280, height: 1000 });
+    await editCard(a.page, SECOND);
+    await a.page.keyboard.down('Control'); await a.page.keyboard.press('a'); await a.page.keyboard.up('Control');
+    await a.page.keyboard.type('typed on A');
+    await b.page.evaluate(() => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
+    await new Promise((r) => setTimeout(r, 2500)); // B's board reaches A mid-edit
+    const visible = (hidden) => a.page.evaluate((hidden) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await visible(true);
+    await new Promise((r) => setTimeout(r, 1000));
+    await visible(false);
+    await everywhere((lists) => has(lists, 0, 'typed on A') && holdsText(lists, 'saved on B meanwhile'), "A's and B's changes");
+});
+
 scenario('deleted card in progress', 2, async () => {
     await freshBoard();
     // An edit to a Card B deleted meanwhile can't be applied: B's board wins

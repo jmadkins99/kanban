@@ -21,7 +21,8 @@
  *   edit dropped  a save this device made, not sent yet, was overwritten by
  *               the cloud's board landing (the `replaced` that follows); it's
  *               kept only in Undo. {} for a save outside the Card editor
- *               (a move, a delete), { text } for a Card editor save that
+ *               (a move, a delete), traced only when no Card editor save
+ *               was waiting with it; { text } for a Card editor save that
  *               couldn't be applied on the cloud's board (its Card or List
  *               was gone there; see js/cardedit.js)
  *   edit merged  Card editor saves not sent yet were applied on top of the

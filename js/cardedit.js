@@ -24,7 +24,11 @@
  *   with the same arrival in the first List titled `from`, since it may have
  *   changed its text (only there: a board from before arrivals numbers each
  *   List's Cards 1, 2, 3, so other Lists hold the same ones). So when the
- *   other device changed the same Card, the edit wins. A new Card (no
+ *   other device changed the same Card's text or its other fields, the edit
+ *   wins; when it changed its text and its Priority (a new arrival), the
+ *   Card isn't found and the edit is dropped. With two Cards of the same
+ *   text, the first is taken, even when the other device deleted the one
+ *   edited. A new Card (no
  *   `before`) takes nothing out. An edit is dropped when its `before` isn't
  *   on the board (the other device deleted the Card) or no List has its
  *   title (the other device renamed or deleted the List).

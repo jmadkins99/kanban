@@ -35,8 +35,9 @@
  *	  top of the cloud's board (js/cardedit.js), which goes up with them
  *	  as a write made on it, so a Card typed while the other device's
  *	  save landed is kept, and wins over that device's change to the same
- *	  Card (#231). One whose Card or List the other device deleted is
- *	  dropped.
+ *	  Card (#231). So are the ones in a write the cloud refused. One whose
+ *	  Card or List the other device deleted, or whose Card it can't
+ *	  match (see js/cardedit.js), is dropped.
  *	- "Made on" goes by content, not by rev: a cloud board whose content
  *	  matches the board this device's board was made from counts as its
  *	  base, whichever device wrote it. So when two devices save the same
@@ -175,12 +176,13 @@
 		var made   = null;  // the rev this device's board was made from, its next write's base (see firestore.rules): the cloud board's once on this device, or its own last write's
 		var origin = null;  // canon() of that board: a cloud board with the same content, under any rev, is one this device's board was made from too
 		var seen   = null;  // the rev of the cloud board it last saw
+		var waiting = null; // canon() of the cloud's board while it waits for a Card edit to end
 		var stale  = false; // a write was refused: nothing goes up until the cloud's board is on this device
 		var queued = false; // a write of this device's is pending, maybe queued in an earlier open: until the server's board arrives, the cache's may be the one its refusal rolled back to
 		var known  = false; // whether the cloud's board is known yet (never push blind)
 		var timer  = null;
 		var replacePush = false; // the batched push is the one a cloud board landing set off, not a save of this device's
-		var edits  = [];    // the Card editor's saves since this device's board last went up (see js/cardedit.js)
+		var edits  = [];    // the Card editor's saves not yet in a board write the cloud accepted (see js/cardedit.js)
 		var fresh;          // resolves sync.boardFresh: the server's board has been seen, with no write of this device's pending
 		sync.boardFresh = new Promise(function (r) { fresh = r; });
 
@@ -248,13 +250,23 @@
 			if (! known || stale || ! NB.board)
 				return;
 
-			edits = []; // they go up with this board
 			var c = canon(NB.board);
 			if (c == synced)
+			{
+				edits = []; // already in the cloud's board
 				return;
+			}
 
+			// The edits go up with this board, but are kept until the cloud
+			// accepts it: when it's refused (sent while the cloud's board
+			// waited for the edit, say, as when the page is hidden), they're
+			// applied on top of the cloud's board as it lands.
+			var sent = edits.slice();
 			synced = c;
-			boardRef.set(nextWrite(c)).catch(function (e) {
+			boardRef.set(nextWrite(c)).then(function () {
+				edits = edits.filter(function (e) { return sent.indexOf(e) < 0; });
+				waiting = null; // a board waiting is one this write was made on
+			}, function (e) {
 				if (! e || e.code != 'permission-denied')
 					return warn('board write')(e);
 
@@ -266,6 +278,12 @@
 				stale = made != seen;
 				trace(function () { return 'refused: made=' + made + ' seen=' + seen + ' stale=' + stale; });
 				AutoTrace.log('refused', { made: made, seen: seen, stale: stale });
+
+				// The cloud's board may already be here, waiting for a Card
+				// edit to end (the write went up as the page was hidden): it
+				// won't come again, so it's taken once the edit ends.
+				if (stale && waiting)
+					synced = waiting;
 			});
 		}
 
@@ -286,7 +304,11 @@
 			if (canon(NB.board) != canon(sorted))
 			{
 				if ($('.wrap .board .editing').length) // don't yank a card out from under the cursor
+				{
+					waiting = c;
 					return setTimeout(function () { applyBoard(c); }, 1000);
+				}
+				waiting = null;
 
 				// A save since (often the very edit it waited for) whose push
 				// is still batched was made on an older board than the
@@ -294,7 +316,8 @@
 				// saves are applied again on top of the cloud's board, and
 				// that goes up as a write made on it. Any other save is
 				// overwritten here, kept only in Undo, and so is a Card edit
-				// that can't be applied (its Card or List is gone).
+				// that can't be applied (its Card or List is gone). Only with
+				// no Card edits is that traced as `edit dropped` {}.
 				var b = JSON.parse(c);
 				if (edits.length)
 				{
@@ -328,7 +351,7 @@
 		// Batched a little: the board saves after every edit.
 		sync.boardChanged = function () { clearTimeout(timer); replacePush = false; timer = setTimeout(pushBoard, 1000); };
 
-		// A Card editor save, just after its saveBoard: { before, list, card } (see js/cardedit.js).
+		// A Card editor save, just after its saveBoard: { before, from, list, card } (see js/cardedit.js).
 		sync.cardEdited = function (e) { edits.push(e); };
 
 		// Don't lose the last second of edits when the tab goes away; with
@@ -411,6 +434,7 @@
 				return;
 			}
 			synced = c;
+			waiting = null; // an older one, if any, stops waiting
 			applyBoard(c);
 		}, warn('board listener'));
 
