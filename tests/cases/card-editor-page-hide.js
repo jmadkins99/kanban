@@ -1,8 +1,7 @@
 // A Card typed in the Card editor saves when the page goes away with the
 // editor still open: hidden (a phone switching apps, which may then throw
-// the tab away) or unloaded. Before, only a tap outside, Enter, Tab, Esc or
-// Back saved it, and a page reloaded mid-edit lost the Card. Each save is
-// traced as `card saved` with the Card's first 40 characters.
+// the tab away), or on pagehide alone. Each save is traced as `card saved`
+// with the Card's first 40 characters.
 const assert = require('assert');
 const { openApp, sleep } = require('../lib');
 
@@ -37,10 +36,11 @@ const TEXT = 'kanban: a long card typed on the touch screen before switching app
         assert.ok(await onBoard(TEXT), 'the Card typed before the page was hidden is on the board after a reload');
         assert.deepStrictEqual(await traced(), [TEXT.slice(0, 40)], 'its save is traced, with its first 40 characters');
 
-        // Reloaded straight away (pagehide only): the Card is there too.
-        await typeNewCard('typed, then reloaded');
-        await app.reload();
-        assert.ok(await onBoard('typed, then reloaded'), 'the Card typed before a reload is on the board');
+        // pagehide alone, the page still shown: the Card saves too.
+        await typeNewCard('typed, then pagehide');
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+        assert.ok(await onBoard('typed, then pagehide'), 'pagehide saves the open Card');
+        assert.strictEqual(await page.evaluate(() => $('.wrap .board .card.in-editor').length), 0, 'and closes the editor');
 
         // An empty new Card is still dropped, not saved.
         const count = () => page.evaluate(() => NB.board.lists[0].notes.length);

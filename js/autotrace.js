@@ -1,5 +1,5 @@
-/* The Auto-submit trace: the last few dozen things Auto-submit and sync did
- * to the board, kept on this device so a day whose Done wasn't cleared
+/* The Auto-submit trace: the last 200 things Auto-submit, sync and the Card
+ * editor did to the board, kept on this device so a day whose Done wasn't cleared
  * leaves evidence (#192). The ≡ menu's "Auto-submit trace" shows it, to
  * read and copy.
  *

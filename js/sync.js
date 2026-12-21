@@ -173,6 +173,7 @@
 		var queued = false; // a write of this device's is pending, maybe queued in an earlier open: until the server's board arrives, the cache's may be the one its refusal rolled back to
 		var known  = false; // whether the cloud's board is known yet (never push blind)
 		var timer  = null;
+		var ownTimer = false; // the batched push is the one a cloud board landing set off, not a save of this device's
 		var fresh;          // resolves sync.boardFresh: the server's board has been seen, with no write of this device's pending
 		sync.boardFresh = new Promise(function (r) { fresh = r; });
 
@@ -283,7 +284,7 @@
 				// is still batched was made on an older board than the
 				// cloud's, so the rules would refuse it: it's overwritten
 				// here, kept only in Undo.
-				if (timer)
+				if (timer && ! ownTimer)
 					AutoTrace.log('edit dropped', {});
 				clearTimeout(timer);
 				timer = null;
@@ -294,6 +295,7 @@
 				b.revision = NB.board.revision; // saved as the next revision, so Undo steps back
 				NB.storage.saveBoard(b);
 				openBoard(b.id);
+				ownTimer = true; // showBoard batched a push of the board just taken
 				AutoTrace.log('replaced', { day: b.day || null, done: b.lists.filter(function (l) { return isDoneTitle(l.title); })
 					.reduce(function (n, l) { return n + (l.notes || []).length; }, 0) });
 			}
@@ -304,7 +306,7 @@
 		}
 
 		// Batched a little: the board saves after every edit.
-		sync.boardChanged = function () { clearTimeout(timer); timer = setTimeout(pushBoard, 1000); };
+		sync.boardChanged = function () { clearTimeout(timer); ownTimer = false; timer = setTimeout(pushBoard, 1000); };
 
 		// Don't lose the last second of edits when the tab goes away; with
 		// offline persistence the write is queued even if it can't send yet.

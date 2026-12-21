@@ -232,7 +232,10 @@ scenario('edit in progress', 2, async () => {
         return NB.storage.loadBoard(NB.board.id, hist[1]).lists[0].notes[1].text;
     }), 'typed on A', "Undo on A gets back A's edit");
     // A's trace shows the edit saved, then dropped as B's board landed.
-    assert.deepStrictEqual(await a.page.evaluate(() => AutoTrace.read().slice(-3).map((e) => e.ev + (e.text ? ' ' + e.text : ''))),
+    assert.deepStrictEqual(await a.page.evaluate(() => {
+        const evs = AutoTrace.read().map((e) => e.ev + (e.text ? ' ' + e.text : ''));
+        return evs.slice(evs.lastIndexOf('card saved typed on A'), evs.lastIndexOf('card saved typed on A') + 3);
+    }),
         ['card saved typed on A', 'edit dropped', 'replaced'], "A's trace shows the dropped edit");
 });
 

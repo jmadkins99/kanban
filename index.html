@@ -2458,8 +2458,8 @@
 	/*
 	 *	Card editor: every Card is edited in a big window near the top of the
 	 *	screen instead of in place, with the four Priorities as big buttons and
-	 *	Delete at the bottom. A click or tap outside it, Enter, Tab, Esc or
-	 *	Back saves and closes it; there's no Done.
+	 *	Delete at the bottom. A click or tap outside it, Enter, Tab, Esc,
+	 *	Back or the page going away saves and closes it; there's no Done.
 	 */
 	function inCardEditor($card)
 	{
@@ -2516,8 +2516,14 @@
 	// And so does the page going away with it open: a phone switching apps
 	// may throw the tab away, and the Card typed so far with it. These run
 	// before sync's own hide handlers (added on sign-in), so the save goes up.
+	// On pagehide its history entry is left alone: a traversal during a
+	// navigation may never happen, and a page restored from the back-forward
+	// cache would then skip a real Back. Back on that entry later does nothing.
 	document.addEventListener('visibilitychange', function(){ if (document.hidden) leaveCardEditor(); });
-	window.addEventListener('pagehide', leaveCardEditor);
+	window.addEventListener('pagehide', function(){
+		editorHistory = false;
+		leaveCardEditor();
+	});
 
 	// Esc and a plain Tab too, wherever the focus is while it's open: in the
 	// name, the Schedule line, or nowhere after a click on a blank part of it.
@@ -3655,7 +3661,8 @@
 
 	//
 	// Clicking away from a List title ends editing it. (A Card's
-	// editor closes on a click outside it, Enter, Tab, Esc or Back.)
+	// editor closes on a click outside it, Enter, Tab, Esc, Back or the
+	// page going away.)
 	$('.wrap').on('focusout', '.board .head .edit', function(ev){
 		if (document.activeElement != this)
 			stopEditing($(this), true);
