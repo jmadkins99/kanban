@@ -54,7 +54,7 @@
   <!-- Copied unchanged from gym-tracker, so both apps land on the same color
        each day. Plain script ahead of the styles so the day's accent is set
        before first paint. -->
-  <script src="js/accentColor.js?v=45"></script>
+  <script src="js/accentColor.js?v=46"></script>
   <script>
 	(function () {
 		var icon = document.querySelector("link[rel='icon']");
@@ -63,7 +63,7 @@
 		icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
 	}());
   </script>
-  <link rel="stylesheet" href="css/kanban.css?v=45">
+  <link rel="stylesheet" href="css/kanban.css?v=46">
 
 </head>
 <body>
@@ -242,16 +242,17 @@
 
 </body>
 
-<script src="extras/jquery-3.6.0.min.js?v=45"></script>
+<script src="extras/jquery-3.6.0.min.js?v=46"></script>
 <script>window.jQuery || document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js">\x3C/script>')</script>
-<script src="js/priority.js?v=45"></script>
-<script src="js/schedule.js?v=45"></script>
-<script src="js/due.js?v=45"></script>
-<script src="js/checklist.js?v=45"></script>
-<script src="js/playlink.js?v=45"></script>
-<script src="js/group.js?v=45"></script>
-<script src="js/playdeck.js?v=45"></script>
-<script src="js/autotrace.js?v=45"></script>
+<script src="js/priority.js?v=46"></script>
+<script src="js/schedule.js?v=46"></script>
+<script src="js/due.js?v=46"></script>
+<script src="js/checklist.js?v=46"></script>
+<script src="js/playlink.js?v=46"></script>
+<script src="js/group.js?v=46"></script>
+<script src="js/playdeck.js?v=46"></script>
+<script src="js/autotrace.js?v=46"></script>
+<script src="js/cardedit.js?v=46"></script>
 
 <script type="text/javascript">
 
@@ -2655,7 +2656,15 @@
 		return Schedule.make($card.find('.sched-every').val(), $card.find('.sched-unit').val(), $card.find('.sched-start').val(), days);
 	}
 
+	// A Card as a board saves it (see saveBoard), as a copy.
+	function savedCard($card)
+	{
+		return JSON.parse(JSON.stringify(Object.assign({ text: getText($card.find('.text')) }, cardMeta($card))));
+	}
+
 	// Leaving edit mode saves; there's no cancel, and the menu's Undo takes it back.
+	// A save also tells sync what changed, so the change survives the cloud's
+	// board landing before it goes up.
 	function stopEditing($edit, via_xclick)
 	{
 		var $item = $edit.parent();
@@ -2666,6 +2675,9 @@
 		var due_on = $item.hasClass('due-on');
 		var check_on = $item.hasClass('check-on');
 		var in_editor = inCardEditor($item);
+		// the Card as it was, which the cloud's board may still hold (see js/cardedit.js)
+		var before = $item.hasClass('card') && ! $item.hasClass('brand-new') ? savedCard($item) : null;
+		var from = getText($item.closest('.list').find('.head .text'));
 		if (in_editor)
 			closeCardEditor($item);
 		$item.removeClass('editing sched-on due-on check-on');
@@ -2736,7 +2748,10 @@
 			updatePageTitle();
 			saveBoard();
 			if ($item.hasClass('card'))
+			{
 				AutoTrace.log('card saved', { text: text_now.slice(0, 40) });
+				if (window.cloudSync) cloudSync.cardEdited({ before: before, from: from, list: getText($item.closest('.list').find('.head .text')), card: savedCard($item) });
+			}
 		}
 
 		//
@@ -4299,11 +4314,11 @@
 
 </script>
 
-<script src="js/cardmenu.js?v=45"></script>
-<script src="js/celebrate.js?v=45"></script>
-<script src="js/ranks.js?v=45"></script>
-<script src="js/levelup.js?v=45"></script>
-<script src="js/xp.js?v=45"></script>
-<script src="js/sync.js?v=45"></script>
+<script src="js/cardmenu.js?v=46"></script>
+<script src="js/celebrate.js?v=46"></script>
+<script src="js/ranks.js?v=46"></script>
+<script src="js/levelup.js?v=46"></script>
+<script src="js/xp.js?v=46"></script>
+<script src="js/sync.js?v=46"></script>
 
 </html>

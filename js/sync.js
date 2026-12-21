@@ -30,7 +30,13 @@
  *	  the cloud's loses, even when it's the later save: the cloud's board
  *	  lands over it once any Card edit ends, and its push, if still
  *	  batched, never goes up. The cloud's board lands as a new revision,
- *	  so Undo gets back what this device had.
+ *	  so Undo gets back what this device had. The exception is the Card
+ *	  editor's saves whose push hasn't gone yet: they're applied again on
+ *	  top of the cloud's board (js/cardedit.js), which goes up with them
+ *	  as a write made on it, so a Card typed while the other device's
+ *	  save landed is kept, and wins over that device's change to the same
+ *	  Card (#231). One whose Card or List the other device deleted is
+ *	  dropped.
  *	- "Made on" goes by content, not by rev: a cloud board whose content
  *	  matches the board this device's board was made from counts as its
  *	  base, whichever device wrote it. So when two devices save the same
@@ -75,7 +81,7 @@
 	function warn(what) { return function (e) { console.warn('[sync] ' + what + ' failed:', e && (e.code || e.message)); }; }
 	function plain(x) { return JSON.parse(JSON.stringify(x)); } // Firestore takes plain objects only
 
-	var sync = window.cloudSync = { boardChanged: noop, dayChanged: noop, dayDeleted: noop, bankXp: noop };
+	var sync = window.cloudSync = { boardChanged: noop, cardEdited: noop, dayChanged: noop, dayDeleted: noop, bankXp: noop };
 
 	// Resolves to 'off', 'signed-out' or 'signed-in'.
 	sync.ready = (LIVE || DEV) ? init() : Promise.resolve('off');
@@ -174,6 +180,7 @@
 		var known  = false; // whether the cloud's board is known yet (never push blind)
 		var timer  = null;
 		var replacePush = false; // the batched push is the one a cloud board landing set off, not a save of this device's
+		var edits  = [];    // the Card editor's saves since this device's board last went up (see js/cardedit.js)
 		var fresh;          // resolves sync.boardFresh: the server's board has been seen, with no write of this device's pending
 		sync.boardFresh = new Promise(function (r) { fresh = r; });
 
@@ -241,6 +248,7 @@
 			if (! known || stale || ! NB.board)
 				return;
 
+			edits = []; // they go up with this board
 			var c = canon(NB.board);
 			if (c == synced)
 				return;
@@ -282,14 +290,26 @@
 
 				// A save since (often the very edit it waited for) whose push
 				// is still batched was made on an older board than the
-				// cloud's, so the rules would refuse it: it's overwritten
-				// here, kept only in Undo.
-				if (timer && ! replacePush)
+				// cloud's, so the rules would refuse it. The Card editor's
+				// saves are applied again on top of the cloud's board, and
+				// that goes up as a write made on it. Any other save is
+				// overwritten here, kept only in Undo, and so is a Card edit
+				// that can't be applied (its Card or List is gone).
+				var b = JSON.parse(c);
+				if (edits.length)
+				{
+					var m = CardEdit.apply(b, edits);
+					b = m.board;
+					m.dropped.forEach(function (e) { AutoTrace.log('edit dropped', { text: (e.card.text || '').slice(0, 40) }); });
+					edits = edits.filter(function (e) { return m.dropped.indexOf(e) < 0; }); // kept until they go up, in case another board lands first
+					if (m.merged)
+						AutoTrace.log('edit merged', { cards: m.merged });
+				}
+				else if (timer && ! replacePush)
 					AutoTrace.log('edit dropped', {});
 				clearTimeout(timer);
 				timer = null;
 
-				var b = JSON.parse(c);
 				b.format   = NB.blobVersion;
 				b.id       = NB.board.id;
 				b.revision = NB.board.revision; // saved as the next revision, so Undo steps back
@@ -307,6 +327,9 @@
 
 		// Batched a little: the board saves after every edit.
 		sync.boardChanged = function () { clearTimeout(timer); replacePush = false; timer = setTimeout(pushBoard, 1000); };
+
+		// A Card editor save, just after its saveBoard: { before, list, card } (see js/cardedit.js).
+		sync.cardEdited = function (e) { edits.push(e); };
 
 		// Don't lose the last second of edits when the tab goes away; with
 		// offline persistence the write is queued even if it can't send yet.
