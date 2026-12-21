@@ -234,7 +234,8 @@ scenario('edit in progress', 2, async () => {
     // A's trace shows the edit saved, then dropped as B's board landed.
     assert.deepStrictEqual(await a.page.evaluate(() => {
         const evs = AutoTrace.read().map((e) => e.ev + (e.text ? ' ' + e.text : ''));
-        return evs.slice(evs.lastIndexOf('card saved typed on A'), evs.lastIndexOf('card saved typed on A') + 3);
+        const at = evs.lastIndexOf('card saved typed on A');
+        return evs.slice(at, at + 3);
     }),
         ['card saved typed on A', 'edit dropped', 'replaced'], "A's trace shows the dropped edit");
 });
