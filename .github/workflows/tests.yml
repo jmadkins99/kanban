@@ -27,9 +27,8 @@ jobs:
   # green, so a second run there tests the same code again, and a flake there
   # (run 46063220338) blocked a deploy. "Run workflow" still tests main.
   #
-  # cache-bust is off because lint.sh already runs the kit's cache-bust.sh with
-  # this app's folders (js css extras, from tests/test-kit.config.sh); the
-  # kit's own job would repeat it.
+  # cache-bust is off because no ?v= is kept in the repo: the build job stamps
+  # it at deploy time.
   #
   # Extra jobs, each from the repo root after a full checkout and Node 24:
   # - lint: tests/lint.sh, the same command as locally. It also runs the
@@ -43,7 +42,7 @@ jobs:
   #   verdict line, sync.sh's lock, a failed app open and the board-shown
   #   reload. The runner itself is tested in the kit.
   kit:
-    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.7.0
+    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.8.0
     with:
       shards: '[1,2,3,4]'
       cache-bust: false
@@ -61,6 +60,11 @@ jobs:
   # listed it yet) and failed #44's and #45's deploys. A re-run can't recover
   # from that, since it uploads a second artifact of the same name; start a
   # fresh run instead.
+  #
+  # Before packing, the kit's stamp.sh gives every local script and stylesheet
+  # in index.html ?v=<commit SHA>, so a browser never runs a new page with
+  # files cached from an earlier deploy. It exits non-zero if it misses one,
+  # which stops the deploy.
   build:
     needs: kit
     # Explicit: the test jobs skipped on the merge push would make the implicit
@@ -70,6 +74,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Stamp ?v= with the commit SHA
+        working-directory: tests
+        run: |
+          npm ci --silent --no-audit --no-fund
+          bash node_modules/web-test-kit/stamp.sh
+          rm -rf node_modules # keep the test packages out of the site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: .

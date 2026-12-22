@@ -73,8 +73,6 @@ lists their sections with line numbers; read one section's range at a time. A
 new block gets its own `// @section <name>` (or `/* @section <name> */` in CSS)
 line.
 
-Cache-busting `?v=N` bumps are enforced by lint (web-test-kit's `cache-bust.sh`, run from `tests/lint.sh`).
-
 ## Agent skills
 
 ### Issue tracker

@@ -11,6 +11,6 @@
     "firebase": "10.14.1",
     "globals": "^15.15.0",
     "puppeteer-core": "^25.17.0",
-    "web-test-kit": "github:jmadkins99/web-test-kit#v0.7.0"
+    "web-test-kit": "github:jmadkins99/web-test-kit#v0.8.0"
   }
 }
