@@ -158,12 +158,18 @@ function assertSdkLocal() {
     assert.deepStrictEqual(pinnedSdkFallbacks, [], 'the Firebase SDK came from the local copy, not the network');
 }
 
+// Waits, up to 20 s, until the page has seen the server's board.
+async function seesServerBoard(app) {
+    assert.strictEqual(await Promise.race([app.page.evaluate(() => cloudSync.boardFresh.then(() => 'fresh')),
+        new Promise((r) => setTimeout(r, 20000, 'never'))]), 'fresh', "the server's board was seen");
+}
+
 // A scenario's starting board: A saves the demo board, its first Card's text
 // `first` if given, and it's in the cloud and on B, with nothing still in
 // flight. A page that just reloaded first takes the cloud's board, which
 // would land over a save made before it.
 async function freshBoard(first) {
-    for (const app of [a, b]) await app.page.evaluate(() => cloudSync.boardFresh);
+    for (const app of [a, b]) await seesServerBoard(app);
     const lists = JSON.parse(JSON.stringify(DEMO.lists));
     if (first) lists[0].notes[0].text = first;
     await a.page.evaluate((lists) => { NB.board.lists = lists; showBoard(true); saveBoard(); }, lists);
@@ -779,8 +785,7 @@ scenario('daily late unchanged', 2, async () => {
 scenario('board fresh', 1, async () => {
     await freshBoard();
     // Auto-submit waits for the cloud's board when signed in; that wait ends.
-    assert.strictEqual(await Promise.race([b.page.evaluate(() => cloudSync.boardFresh.then(() => 'fresh')),
-        new Promise((r) => setTimeout(r, 20000, 'never'))]), 'fresh', "the server's board was seen");
+    await seesServerBoard(b);
 });
 
 scenario('live history', 3, async () => {
