@@ -295,7 +295,14 @@ async function hideWhileBoardWaits() {
     await a.page.keyboard.down('Control'); await a.page.keyboard.press('a'); await a.page.keyboard.up('Control');
     await a.page.keyboard.type('typed on A');
     await b.page.evaluate(() => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
-    await new Promise((r) => setTimeout(r, 2500)); // B's board reaches A mid-edit
+    // B's board has reached A, seen in A's trace by its rev, and A is still editing.
+    for (let i = 0; ; i++) {
+        const cloud = await cloudBoard(b.page);
+        if (holdsText(cloud.lists, 'saved on B meanwhile') && aTrace.some((l) => l.includes('hasPendingWrites=false') && l.includes(' rev=' + cloud.rev + ' '))) break;
+        if (i == 100) throw new Error("B's board didn't reach A mid-edit");
+        await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(await a.page.evaluate(() => $('.wrap .board .card.editing').length), 1, 'A is still editing');
     await setHidden(true);
 }
 
