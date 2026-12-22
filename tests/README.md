@@ -59,7 +59,7 @@ Each `FLAKY-MARKER:` line in sync's output becomes a `FLAKY  sync: board-shown r
 
 A sync bug that hangs on which of two Firestore events lands first (a write's refusal, the server's board) may never show on a fast local machine. Force the order instead of rerunning. The SDK talks to the emulators over `fetch`, not `XMLHttpRequest`, and passes `Request` objects, so read the URL as `req.url`. To make the listener lose a race, wrap `window.fetch` with `page.evaluateOnNewDocument` before a reload and hold requests to `/Listen/channel` for a few seconds from the first one. The scenario `stale save sent next open` does this.
 
-To make a write's refusal come late, hold the requests to `/Write/channel` the same way: the server refuses the write only once it gets it. Hold them until the test lets them go rather than for a fixed time, so it can first check that whatever must happen before the refusal has happened. Put the wrapper in before a reload, then wait for `cloudSync.boardFresh` before saving anything, or the cloud's board lands over the save. The scenario `hidden in progress, refused late` does this.
+To make a write's refusal come late, hold the requests to `/Write/channel` the same way: the server refuses the write only once it gets it. Hold them until the test lets them go rather than for a fixed time, so it can first check that whatever must happen before the refusal has happened. Put the wrapper in before a reload, and call `freshBoard` after it. The scenario `hidden in progress, refused late` does this.
 
 ### The local Firebase SDK copy
 
