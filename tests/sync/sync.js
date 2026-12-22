@@ -6,8 +6,11 @@
 // - board and History changes then show up live on the other browser, the
 //   board with the day it last changed, which Auto-submit files it under;
 // - a save made on an older board than the cloud's loses, even when it's the
-//   later one (a Card edit in progress, a push still batched), but one made
-//   on a board with the cloud's content goes up, even after a refusal;
+//   later one (a push still batched), but one made on a board with the
+//   cloud's content goes up, even after a refusal;
+// - a Card editor save made while the cloud's board waited for the edit is
+//   applied on top of it, and wins over the other device's change to the
+//   same Card, unless that device deleted the Card;
 // - a board save from a device that hasn't seen the cloud's current board
 //   (offline, or queued offline and sent on a later open) is refused, and
 //   that device takes the cloud's board;
@@ -205,39 +208,111 @@ scenario('live board', 1, async () => {
     assert.strictEqual(await b.page.evaluate(() => NB.board.day), await a.page.evaluate(() => NB.board.day), 'B has the day A stamped the board with');
 });
 
+// A types `text` into the Card editor opened by `open`, and B's save, made
+// by `onB`, reaches A mid-edit: the board waits for the edit, so the Card
+// isn't yanked from under the cursor. Then A clicks away to save.
+async function typeWhileBSaves(open, text, onB) {
+    await a.page.setViewport({ width: 1280, height: 1000 });
+    await open();
+    await a.page.keyboard.down('Control'); await a.page.keyboard.press('a'); await a.page.keyboard.up('Control');
+    await a.page.keyboard.type(text);
+    await b.page.evaluate(onB);
+    await new Promise((r) => setTimeout(r, 2500)); // B's board reaches A mid-edit
+    assert.strictEqual(await a.page.evaluate(() => $('.wrap .board .card.editing').length), 1, 'A is still editing');
+    await clickAway(a.page);
+}
+
+// Waits until `check(lists)` holds on A, in the cloud and on B.
+async function everywhere(check, what) {
+    for (let i = 0; ; i++) {
+        const where = [await boardOf(a.page), (await cloudBoard(a.page)).lists, await boardOf(b.page)];
+        if (where.every(check)) return;
+        if (i == 100) throw new Error(what + ': not on ' + ['A', 'the cloud', 'B'].filter((w, j) => ! check(where[j])).join(', '));
+        await new Promise((r) => setTimeout(r, 200));
+    }
+}
+
+// A's trace from its last `card saved <text>`, three events long.
+const traceFrom = (text) => a.page.evaluate((text) => {
+    const evs = AutoTrace.read().map((e) => e.ev + (e.text ? ' ' + e.text : ''));
+    return evs.slice(evs.lastIndexOf('card saved ' + text), evs.lastIndexOf('card saved ' + text) + 3);
+}, text);
+
+const SECOND = '.wrap .board .list:nth-child(1) .card:nth-child(2)';
+
 scenario('edit in progress', 2, async () => {
     await freshBoard();
-    // B's board landing while A edits a Card waits for the edit, so the
-    // Card isn't yanked from under the cursor. Then A's save, made on the
-    // older board, loses even though it's the later one: B's board wins
-    // on A, in the cloud and on B, and Undo on A gets back A's edit.
+    // A's edit, saved once the cloud's board had waited for it, is applied on
+    // top of B's board: A's Card and B's change to another Card end up on A,
+    // in the cloud and on B (#231).
+    await typeWhileBSaves(() => editCard(a.page, SECOND), 'typed on A',
+        () => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
+    await everywhere((lists) => has(lists, 0, 'typed on A') && holdsText(lists, 'saved on B meanwhile'), "A's and B's changes");
+    // Undo on A steps back through both: first to A's edit alone, then to before it.
+    assert.deepStrictEqual(await a.page.evaluate(() => {
+        const hist = NB.storage.getBoardIndex().get(NB.board.id).history; // newest first
+        const has = (rev, t) => NB.storage.loadBoard(NB.board.id, rev).lists.some((l) => l.notes.some((n) => n.text == t));
+        return [1, 2].map((i) => [has(hist[i], 'typed on A'), has(hist[i], 'saved on B meanwhile')]);
+    }), [[true, false], [false, false]], 'Undo on A steps back through both');
+    // A's trace shows the edit saved, then merged as B's board landed.
+    assert.deepStrictEqual(await traceFrom('typed on A'), ['card saved typed on A', 'edit merged', 'replaced'], "A's trace shows the merged edit");
+});
+
+scenario('new card in progress', 1, async () => {
+    await freshBoard();
+    // A Card added on A while B's board lands is kept, in the List it was added to.
+    await typeWhileBSaves(async () => {
+        await a.page.evaluate(() => $('.wrap .board .list').eq(1).find('.add-card').click());
+        await a.page.waitForFunction(() => $('.wrap .board .card.editing').length == 1, { timeout: 20000 });
+    }, 'new on A', () => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
+    await everywhere((lists) => has(lists, 1, 'new on A') && holdsText(lists, 'saved on B meanwhile'), "A's new Card and B's change");
+});
+
+scenario('same card in progress', 3, async () => {
+    await freshBoard();
+    // When B changed the Card A was editing, A's edit, the later one, wins:
+    // A's text with A's Priority, not B's.
+    const was = await a.page.evaluate(() => NB.board.lists[0].notes[1].text);
+    await typeWhileBSaves(() => editCard(a.page, SECOND), 'typed on A',
+        () => { setPriority($('.wrap .board .list').first().find('.card').eq(1), 'critical'); saveBoard(); });
+    await everywhere((lists) => lists[0].notes.some((n) => n.text == 'typed on A' && n.priority == 'low') &&
+        ! holdsText(lists, was) && ! lists.some((l) => l.notes.some((n) => n.priority == 'critical')), "A's edit");
+});
+
+scenario('hidden in progress', 1, async () => {
+    await freshBoard();
+    // A's page is hidden (a phone switching apps) while the cloud's board
+    // waits for A's edit: the editor saves and its write, made on the older
+    // board, goes up at once and is refused. The edit is still applied on
+    // top of B's board as it lands.
     await a.page.setViewport({ width: 1280, height: 1000 });
-    const second = '.wrap .board .list:nth-child(1) .card:nth-child(2)';
-    await editCard(a.page, second);
+    await editCard(a.page, SECOND);
     await a.page.keyboard.down('Control'); await a.page.keyboard.press('a'); await a.page.keyboard.up('Control');
     await a.page.keyboard.type('typed on A');
     await b.page.evaluate(() => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
     await new Promise((r) => setTimeout(r, 2500)); // B's board reaches A mid-edit
-    assert.strictEqual(await a.page.evaluate(() => $('.wrap .board .card.editing').length), 1, 'A is still editing');
-    await clickAway(a.page);
-    await waitFor(a.page, () => NB.board.lists.some((l) => l.notes.some((n) => n.text == 'saved on B meanwhile')));
+    const visible = (hidden) => a.page.evaluate((hidden) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await visible(true);
+    await new Promise((r) => setTimeout(r, 1000));
+    await visible(false);
+    await everywhere((lists) => has(lists, 0, 'typed on A') && holdsText(lists, 'saved on B meanwhile'), "A's and B's changes");
+});
+
+scenario('deleted card in progress', 2, async () => {
+    await freshBoard();
+    // An edit to a Card B deleted meanwhile can't be applied: B's board wins
+    // everywhere, and A's trace shows the edit dropped.
+    const was = await a.page.evaluate(() => NB.board.lists[0].notes[1].text);
+    await typeWhileBSaves(() => editCard(a.page, SECOND), 'typed on A',
+        () => { $('.wrap .board .list').first().find('.card').eq(1).remove(); saveBoard(); });
+    await everywhere((lists) => ! holdsText(lists, was) && lists[0].notes.length == DEMO.lists[0].notes.length - 1, "B's delete");
     await new Promise((r) => setTimeout(r, 3000)); // A's push would have landed by now
-    assert.ok(! holdsText(await a.page.evaluate(() => NB.board.lists), 'typed on A'), "B's board wins on A");
-    assert.ok(holdsText((await cloudBoard(a.page)).lists, 'saved on B meanwhile'), 'in the cloud');
-    assert.ok(! holdsText((await cloudBoard(a.page)).lists, 'typed on A'), "without A's edit");
-    assert.ok(holdsText(await b.page.evaluate(() => NB.board.lists), 'saved on B meanwhile'), 'and on B');
-    assert.ok(! holdsText(await b.page.evaluate(() => NB.board.lists), 'typed on A'), "without A's edit");
-    assert.strictEqual(await a.page.evaluate(() => {
-        const hist = NB.storage.getBoardIndex().get(NB.board.id).history; // newest first
-        return NB.storage.loadBoard(NB.board.id, hist[1]).lists[0].notes[1].text;
-    }), 'typed on A', "Undo on A gets back A's edit");
-    // A's trace shows the edit saved, then dropped as B's board landed.
-    assert.deepStrictEqual(await a.page.evaluate(() => {
-        const evs = AutoTrace.read().map((e) => e.ev + (e.text ? ' ' + e.text : ''));
-        const at = evs.lastIndexOf('card saved typed on A');
-        return evs.slice(at, at + 3);
-    }),
-        ['card saved typed on A', 'edit dropped', 'replaced'], "A's trace shows the dropped edit");
+    await everywhere((lists) => ! holdsText(lists, 'typed on A'), "without A's edit");
+    assert.deepStrictEqual(await traceFrom('typed on A'), ['card saved typed on A', 'edit dropped typed on A', 'replaced'], "A's trace shows the dropped edit");
 });
 
 scenario('priority', 3, async () => {
