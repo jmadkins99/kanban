@@ -25,8 +25,9 @@
  *   changed its text (only there: a board from before arrivals numbers each
  *   List's Cards 1, 2, 3, so other Lists hold the same ones). So when the
  *   other device changed the same Card's text or its other fields, the edit
- *   wins; when it changed its text and its Priority (a new arrival), the
- *   Card is usually not found and the edit is dropped. Failing an exact
+ *   wins; when it changed its text and also its Priority (a new arrival) or
+ *   its List (a new arrival, in another List), the Card is usually not found
+ *   and the edit is dropped. Failing an exact
  *   match, the first Card with the same text is taken, even when the other
  *   device deleted the one edited. A new Card (no
  *   `before`) takes nothing out. An edit is dropped when its `before` isn't
