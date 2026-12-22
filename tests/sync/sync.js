@@ -9,7 +9,8 @@
 //   later one (a push still batched), but one made on a board with the
 //   cloud's content goes up, even after a refusal;
 // - a Card editor save made while the cloud's board waited for the edit is
-//   applied on top of it, and wins over the other device's change to the
+//   applied on top of it, even when the cloud refuses the edit's own write
+//   late, and wins over the other device's change to the
 //   same Card, unless that device deleted the Card;
 // - a board save from a device that hasn't seen the cloud's current board
 //   (offline, or queued offline and sent on a later open) is refused, and
@@ -279,27 +280,75 @@ scenario('same card in progress', 3, async () => {
         ! holdsText(lists, was) && ! lists.some((l) => l.notes.some((n) => n.priority == 'critical')), "A's edit");
 });
 
-scenario('hidden in progress', 1, async () => {
-    await freshBoard();
-    // A's page is hidden (a phone switching apps) while the cloud's board
-    // waits for A's edit: the editor saves and its write, made on the older
-    // board, goes up at once and is refused. The edit is still applied on
-    // top of B's board as it lands.
+// Makes A's page hidden (a phone switching apps) or visible again.
+const setHidden = (hidden) => a.page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
+
+// A's page is hidden while the cloud's board waits for A's edit: the editor
+// saves and its write, made on the older board, goes up at once, to be refused.
+async function hideWhileBoardWaits() {
     await a.page.setViewport({ width: 1280, height: 1000 });
     await editCard(a.page, SECOND);
     await a.page.keyboard.down('Control'); await a.page.keyboard.press('a'); await a.page.keyboard.up('Control');
     await a.page.keyboard.type('typed on A');
     await b.page.evaluate(() => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
-    await new Promise((r) => setTimeout(r, 2500)); // B's board reaches A mid-edit
-    const visible = (hidden) => a.page.evaluate((hidden) => {
-        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
-        document.dispatchEvent(new Event('visibilitychange'));
-    }, hidden);
-    await visible(true);
+    // B's board has reached A, seen in A's trace by its rev, and A is still editing.
+    for (let i = 0; ; i++) {
+        const cloud = await cloudBoard(b.page);
+        if (holdsText(cloud.lists, 'saved on B meanwhile') && aTrace.some((l) => l.includes('hasPendingWrites=false') && l.includes(' rev=' + cloud.rev + ' '))) break;
+        if (i == 100) throw new Error("B's board didn't reach A mid-edit");
+        await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(await a.page.evaluate(() => $('.wrap .board .card.editing').length), 1, 'A is still editing');
+    await setHidden(true);
+}
+
+scenario('hidden in progress', 1, async () => {
+    await freshBoard();
+    // The refusal comes at once. The edit is still applied on top of B's
+    // board as it lands.
+    await hideWhileBoardWaits();
     await new Promise((r) => setTimeout(r, 1000));
-    await visible(false);
+    await setHidden(false);
     await everywhere((lists) => has(lists, 0, 'typed on A') && holdsText(lists, 'saved on B meanwhile'), "A's and B's changes");
+});
+
+scenario('hidden in progress, refused late', 3, async () => {
+    await freshBoard();
+    // A's write requests can be held back, as a slow network can, so the
+    // refusal comes once the waiting board's one-second retry has stopped.
+    // Then only the refusal's handler can take that board.
+    const hold = await a.page.evaluateOnNewDocument(() => {
+        const fetch = window.fetch;
+        window.heldWrites = 0;
+        window.holdWrites = () => { window.writeGate = new Promise((r) => { window.releaseWrites = r; }); };
+        window.fetch = function (req) {
+            if (! window.writeGate || ! String(req && req.url || req).includes('/Write/channel')) return fetch.apply(this, arguments);
+            window.heldWrites++;
+            return window.writeGate.then(() => fetch.apply(this, arguments));
+        };
+    });
+    await a.reload();
+    await a.page.removeScriptToEvaluateOnNewDocument(hold.identifier);
+    assert.strictEqual(await ready(a.page), 'signed-in');
+    await a.page.evaluate(() => cloudSync.boardFresh);
+
+    const refusals = boardRefusalsOnA.length;
+    await a.page.evaluate(() => window.holdWrites());
+    await hideWhileBoardWaits();
+    await new Promise((r) => setTimeout(r, 2500)); // more than two retries
+    await setHidden(false);
+    assert.ok(await a.page.evaluate(() => window.heldWrites) > 0, "A's write is held back");
+    assert.strictEqual(boardRefusalsOnA.length, refusals, 'and not refused yet');
+    const lists = await boardOf(a.page);
+    assert.ok(has(lists, 0, 'typed on A') && ! holdsText(lists, 'saved on B meanwhile'), "the retry has stopped without taking B's board");
+
+    await a.page.evaluate(() => { window.writeGate = null; window.releaseWrites(); });
+    await everywhere((lists) => has(lists, 0, 'typed on A') && holdsText(lists, 'saved on B meanwhile'), "A's and B's changes");
+    assert.strictEqual(boardRefusalsOnA.length, refusals + 1, "A's write was refused");
 });
 
 scenario('deleted card in progress', 2, async () => {
