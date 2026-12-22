@@ -11,4 +11,3 @@ KIT_LOCK_HELD=1                               # ...and the runs it starts do not
 KIT_SERIAL_GATE=1                             # serial cases wait for sync (all.sh's gate file)
 KIT_FLAKY_MARKER='FLAKY-MARKER:'              # lib.js's board-shown reload
 KIT_NOMATCH_LOCK_CHECK=1
-KIT_CACHE_BUST_DIRS=(js css extras)
