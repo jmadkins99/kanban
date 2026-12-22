@@ -158,10 +158,18 @@ function assertSdkLocal() {
     assert.deepStrictEqual(pinnedSdkFallbacks, [], 'the Firebase SDK came from the local copy, not the network');
 }
 
+// Waits, up to 20 s, until the page has seen the server's board.
+async function seesServerBoard(app) {
+    assert.strictEqual(await Promise.race([app.page.evaluate(() => cloudSync.boardFresh.then(() => 'fresh')),
+        new Promise((r) => setTimeout(r, 20000, 'never'))]), 'fresh', "the server's board was seen");
+}
+
 // A scenario's starting board: A saves the demo board, its first Card's text
 // `first` if given, and it's in the cloud and on B, with nothing still in
-// flight.
+// flight. A page that just reloaded first takes the cloud's board, which
+// would land over a save made before it.
 async function freshBoard(first) {
+    for (const app of [a, b]) await seesServerBoard(app);
     const lists = JSON.parse(JSON.stringify(DEMO.lists));
     if (first) lists[0].notes[0].text = first;
     await a.page.evaluate((lists) => { NB.board.lists = lists; showBoard(true); saveBoard(); }, lists);
@@ -209,6 +217,20 @@ scenario('live board', 1, async () => {
     assert.strictEqual(await b.page.evaluate(() => NB.board.day), await a.page.evaluate(() => NB.board.day), 'B has the day A stamped the board with');
 });
 
+// Runs `onB`, a save on B, and waits until B's board has reached A, seen in
+// A's trace by its new rev, while A's Card editor is still open.
+async function saveOnBMidEdit(onB) {
+    const was = (await cloudBoard(b.page)).rev;
+    await b.page.evaluate(onB);
+    for (let i = 0; ; i++) {
+        const rev = (await cloudBoard(b.page)).rev;
+        if (rev != was && aTrace.some((l) => l.includes('hasPendingWrites=false') && l.includes(' rev=' + rev + ' '))) break;
+        if (i == 100) throw new Error("B's board didn't reach A mid-edit");
+        await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(await a.page.evaluate(() => $('.wrap .board .card.editing').length), 1, 'A is still editing');
+}
+
 // A types `text` into the Card editor opened by `open`, and B's save, made
 // by `onB`, reaches A mid-edit: the board waits for the edit, so the Card
 // isn't yanked from under the cursor. Then A clicks away to save.
@@ -217,9 +239,7 @@ async function typeWhileBSaves(open, text, onB) {
     await open();
     await a.page.keyboard.down('Control'); await a.page.keyboard.press('a'); await a.page.keyboard.up('Control');
     await a.page.keyboard.type(text);
-    await b.page.evaluate(onB);
-    await new Promise((r) => setTimeout(r, 2500)); // B's board reaches A mid-edit
-    assert.strictEqual(await a.page.evaluate(() => $('.wrap .board .card.editing').length), 1, 'A is still editing');
+    await saveOnBMidEdit(onB);
     await clickAway(a.page);
 }
 
@@ -294,15 +314,7 @@ async function hideWhileBoardWaits() {
     await editCard(a.page, SECOND);
     await a.page.keyboard.down('Control'); await a.page.keyboard.press('a'); await a.page.keyboard.up('Control');
     await a.page.keyboard.type('typed on A');
-    await b.page.evaluate(() => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
-    // B's board has reached A, seen in A's trace by its rev, and A is still editing.
-    for (let i = 0; ; i++) {
-        const cloud = await cloudBoard(b.page);
-        if (holdsText(cloud.lists, 'saved on B meanwhile') && aTrace.some((l) => l.includes('hasPendingWrites=false') && l.includes(' rev=' + cloud.rev + ' '))) break;
-        if (i == 100) throw new Error("B's board didn't reach A mid-edit");
-        await new Promise((r) => setTimeout(r, 200));
-    }
-    assert.strictEqual(await a.page.evaluate(() => $('.wrap .board .card.editing').length), 1, 'A is still editing');
+    await saveOnBMidEdit(() => { setText($('.wrap .board .list').last().find('.card .text').last(), 'saved on B meanwhile'); saveBoard(); });
     await setHidden(true);
 }
 
@@ -317,7 +329,6 @@ scenario('hidden in progress', 1, async () => {
 });
 
 scenario('hidden in progress, refused late', 3, async () => {
-    await freshBoard();
     // A's write requests can be held back, as a slow network can, so the
     // refusal comes once the waiting board's one-second retry has stopped.
     // Then only the refusal's handler can take that board.
@@ -334,7 +345,7 @@ scenario('hidden in progress, refused late', 3, async () => {
     await a.reload();
     await a.page.removeScriptToEvaluateOnNewDocument(hold.identifier);
     assert.strictEqual(await ready(a.page), 'signed-in');
-    await a.page.evaluate(() => cloudSync.boardFresh);
+    await freshBoard();
 
     const refusals = boardRefusalsOnA.length;
     await a.page.evaluate(() => window.holdWrites());
@@ -774,8 +785,7 @@ scenario('daily late unchanged', 2, async () => {
 scenario('board fresh', 1, async () => {
     await freshBoard();
     // Auto-submit waits for the cloud's board when signed in; that wait ends.
-    assert.strictEqual(await Promise.race([b.page.evaluate(() => cloudSync.boardFresh.then(() => 'fresh')),
-        new Promise((r) => setTimeout(r, 20000, 'never'))]), 'fresh', "the server's board was seen");
+    await seesServerBoard(b);
 });
 
 scenario('live history', 3, async () => {
