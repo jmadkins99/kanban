@@ -4128,12 +4128,15 @@
 		XP.bankCards( [].concat.apply([], NB.board.lists.filter(function(l){ return isDoneTitle(l.title); }).map(function(l){ return l.notes; })) );
 
 		// After the snapshot, which keeps them: Recurring Cards go back to wait
-		// (Due.finished in js/due.js), the rest go.
+		// (Due.finished in js/due.js) without their Temp Steps
+		// (Checklist.finished in js/checklist.js), the rest go.
 		$done.each(function(){
 			var d = Due.finished(cardMeta($(this)), dueWhere($(this)), moment, day);
 			AutoTrace.log(d ? 'to wait' : 'cleared', { text: getText($(this).find('.text')) });
-			if (d) applyDue($(this), d);
-			else $(this).remove();
+			if (! d) { $(this).remove(); return; }
+			var check = Checklist.finished(cardMeta($(this)), newChecklistId());
+			if (check.changed) applyChecklist($(this), check);
+			applyDue($(this), d);
 		});
 		if ($done.length)
 		{

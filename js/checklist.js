@@ -1,6 +1,6 @@
 /* The Checklist module: a Recurring Card's Steps, from plain values. It never
  * touches the page or reads the clock; callers apply what it decides (see
- * stopEditing and saveStepList in index.html).
+ * stopEditing, saveStepList and submitDay in index.html).
  *
  * A Card's Checklist is stored on it as
  *   checklist:   ['shower', 'clean house', ...]  its Steps, in order
@@ -17,6 +17,10 @@
  *   have ready, used only if the Checklist is new or changed
  *   → { steps, id, changed }. steps and id are null for no Checklist (not
  *   Recurring, unticked, or an empty box); changed: they differ from the Card's
+ * Checklist.finished(card, newId)  what the midnight Auto-submit does to the
+ *   Checklist of a Recurring Card in Done: its Temp Steps (the word TEMP first,
+ *   in all caps; "TEMPERATURE" is another word) go. newId is used only if any did
+ *   → { steps, id, changed }, as edited gives them; the card is never changed
  * Checklist.swipe(rec, dir, count)  what an up or down swipe does in the Play
  *   deck on a Checklist Card of count Steps. rec is its progress,
  *   { ticked, open }: how many Steps are ticked and whether its Step card is
@@ -74,6 +78,15 @@
     if (same(steps, was))
       return { steps: steps, id: card.checklistId, changed: false };
     return { steps: steps, id: picked.newId, changed: true };
+  }
+
+  function finished(card, newId)
+  {
+    if (! card.checklist)
+      return { steps: null, id: null, changed: false };
+    var steps = card.checklist.filter(function (s) { return ! /^TEMP\b/.test(s); });
+    var changed = steps.length < card.checklist.length;
+    return { steps: steps, id: changed ? newId : card.checklistId, changed: changed };
   }
 
   function swipe(rec, dir, count)
@@ -150,5 +163,5 @@
     return { at: place === null ? null : Math.min(place, ids.length - 1), state: state };
   }
 
-  window.Checklist = { parse: parse, edited: edited, swipe: swipe, progress: progress, resume: resume };
+  window.Checklist = { parse: parse, edited: edited, finished: finished, swipe: swipe, progress: progress, resume: resume };
 })();

@@ -36,6 +36,16 @@ const EDITED = [
     ['a Card of another Priority with none stays with none', {}, pick({ priority: 'medium', text: 'a' }), { steps: null, id: null, changed: false }],
 ];
 
+// Checklist.finished(card, newId): the midnight Auto-submit, on a Recurring Card in Done: its Temp Steps go.
+// [what it shows, Steps, expected { steps, id, changed }], from a Card whose Checklist id is 'old-id'
+const FINISHED = [
+    ['a Temp Step goes, and the Checklist gets the new id', ['TEMP cardio and mail', 'laundry', 'coffee'], { steps: ['laundry', 'coffee'], id: NEW, changed: true }],
+    ['all of them go, wherever they are, side by side too', ['TEMP a', 'TEMP b', 'laundry', 'TEMP c', 'coffee', 'TEMP d'], { steps: ['laundry', 'coffee'], id: NEW, changed: true }],
+    ['punctuation may follow TEMP', ['TEMP: cardio', 'laundry'], { steps: ['laundry'], id: NEW, changed: true }],
+    ['only the whole word in all caps at the start counts', ['TEMPERATURE check', 'Temp cardio', 'temp mail', 'Buy TEMP filter'],
+        { steps: ['TEMPERATURE check', 'Temp cardio', 'temp mail', 'Buy TEMP filter'], id: 'old-id', changed: false }],
+];
+
 // Checklist.swipe(rec, dir, count): what an up or down swipe does on a Checklist Card of count Steps,
 // rec being the saved { ticked, open } (null for none yet) → { rec, view, step }. view: 'step' (the Step
 // card shows Step `step`, from 1), 'face', 'exit' (reveal EXIT, rec unchanged) or 'finish' (the last Step
@@ -123,6 +133,10 @@ const RESUME = [
         for (const [label, card, picked, expected] of EDITED) {
             assert.deepStrictEqual(await page.evaluate((c, p) => Checklist.edited(c, p), card, picked), expected, label);
         }
+        for (const [label, steps, expected] of FINISHED) {
+            assert.deepStrictEqual(await page.evaluate((c, n) => Checklist.finished(c, n), { checklist: steps, checklistId: 'old-id' }, NEW), expected, label);
+        }
+        assert.deepStrictEqual(await page.evaluate(() => Checklist.finished({}, 'n')), { steps: null, id: null, changed: false }, 'a Card with no Checklist still has none');
         for (const [label, rec, dir, count, expected] of SWIPE) {
             assert.deepStrictEqual(await page.evaluate((r, d, n) => Checklist.swipe(r, d, n), rec, dir, count), expected, label);
         }
