@@ -37,6 +37,7 @@ const LIST = '.wrap .board .list:nth-child(1)';
 
         // One tap on each other Priority picks it, and only it is shaded.
         await page.keyboard.type('buy milk');
+        await sleep(100); // the field draws its text a frame later, which the tap would take for a hover
         for (const p of ['Medium', 'Critical', 'Recurring', 'Low']) {
             assert.strictEqual(await tap(`${EDITOR} [role=radio][aria-label="Priority: ${p}"]`), 'click', `the first tap on ${p} is a click, not a hover`);
             await sleep(100);
@@ -52,6 +53,7 @@ const LIST = '.wrap .board .list:nth-child(1)';
         await tap(LIST + ' .add-card');
         await sleep(150);
         await page.keyboard.type('pay rent');
+        await sleep(100);
         await tap(`${EDITOR} [role=radio][aria-label="Priority: Critical"]`);
         await sleep(100);
         await tap('.card-editor-backdrop');

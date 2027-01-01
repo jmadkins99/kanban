@@ -158,7 +158,7 @@ const LISTS = [
         await page.keyboard.press('Enter');
         await page.click('.pd-sl-save');
         await sleep(40);
-        assert.strictEqual(await page.evaluate(() => $('.pd-sl-box').css('position')), 'relative', 'the box shakes (the clock is frozen, so only its start shows)');
+        assert.strictEqual(await page.evaluate(() => $('.pd-sl-field')[0].style.position), 'relative', 'the box shakes (the clock is frozen, so only its start shows)');
         assert.strictEqual((await box()).editing, true, 'an empty box stays open');
         assert.deepStrictEqual(await checklist(), STEPS, 'the Checklist is unchanged');
         assert.deepStrictEqual(await saved(), { ticked: 11, open: true });

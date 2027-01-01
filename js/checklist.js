@@ -17,9 +17,11 @@
  *   have ready, used only if the Checklist is new or changed
  *   → { steps, id, changed }. steps and id are null for no Checklist (not
  *   Recurring, unticked, or an empty box); changed: they differ from the Card's
+ * Checklist.isTemp(step)  whether a Step, already trimmed, is a Temp Step: the word
+ *   TEMP first, in all caps ("TEMPERATURE" is another word)
  * Checklist.finished(card, newId)  what the midnight Auto-submit does to the
- *   Checklist of a Recurring Card in Done: its Temp Steps (the word TEMP first,
- *   in all caps; "TEMPERATURE" is another word) go. newId is used only if any did
+ *   Checklist of a Recurring Card in Done: its Temp Steps go.
+ *   newId is used only if any did
  *   → { steps, id, changed }. steps and id are null for a Card with no Checklist;
  *   changed: a Temp Step went. The card passed in is never changed
  * Checklist.swipe(rec, dir, count)  what an up or down swipe does in the Play
@@ -81,11 +83,16 @@
     return { steps: steps, id: picked.newId, changed: true };
   }
 
+  function isTemp(step)
+  {
+    return /^TEMP\b/.test(step);
+  }
+
   function finished(card, newId)
   {
     if (! card.checklist)
       return { steps: null, id: null, changed: false };
-    var steps = card.checklist.filter(function (s) { return ! /^TEMP\b/.test(s); });
+    var steps = card.checklist.filter(function (s) { return ! isTemp(s); });
     var changed = steps.length < card.checklist.length;
     return { steps: steps, id: changed ? newId : card.checklistId, changed: changed };
   }
@@ -164,5 +171,5 @@
     return { at: place === null ? null : Math.min(place, ids.length - 1), state: state };
   }
 
-  window.Checklist = { parse: parse, edited: edited, finished: finished, swipe: swipe, progress: progress, resume: resume };
+  window.Checklist = { parse: parse, edited: edited, isTemp: isTemp, finished: finished, swipe: swipe, progress: progress, resume: resume };
 })();
