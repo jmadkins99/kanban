@@ -20,7 +20,8 @@
  * Checklist.finished(card, newId)  what the midnight Auto-submit does to the
  *   Checklist of a Recurring Card in Done: its Temp Steps (the word TEMP first,
  *   in all caps; "TEMPERATURE" is another word) go. newId is used only if any did
- *   → { steps, id, changed }, as edited gives them; the card is never changed
+ *   → { steps, id, changed }. steps and id are null for a Card with no Checklist;
+ *   changed: a Temp Step went. The card passed in is never changed
  * Checklist.swipe(rec, dir, count)  what an up or down swipe does in the Play
  *   deck on a Checklist Card of count Steps. rec is its progress,
  *   { ticked, open }: how many Steps are ticked and whether its Step card is
