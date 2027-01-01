@@ -19,7 +19,8 @@
  * a selection change, focus and a change of the field's size, and moved on scroll. Code that
  * sets a field's value while it is showing must trigger 'input' on it, or focus it
  * if it isn't focused yet. This file triggers 'input' on every drawn field when the
- * window's size changes and when the font loads, so the page sizes it to its text again.
+ * window's size changes and when the font loads, so the page can size
+ * the Card editor's fields to their text again.
  */
 (function () {
   var layers = new Map();  // textarea → { layer, view, text, where, count, drawn }

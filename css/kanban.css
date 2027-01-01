@@ -390,7 +390,6 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 
 .board .card.editing .edit {
 	display: block;
-	overflow: hidden; /* the page sizes it to its text */
 }
 
 /* @section Group outline */
