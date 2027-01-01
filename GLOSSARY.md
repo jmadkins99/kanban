@@ -126,6 +126,12 @@ One line of a Checklist. Ticking the last Step finishes the Card: it goes to
 Done.
 _Avoid_: Item, subtask, task
 
+**Temp Step**:
+A Step that starts with the word TEMP, in all caps, for a one-off change to a
+routine. It is removed when the day ends with its Card in Done; in any other
+List it stays.
+_Avoid_: Temp line, one-off step
+
 **Critical**:
 The Priority of a Card that needs to get into WIP as soon as possible.
 _Avoid_: Highest, urgent
