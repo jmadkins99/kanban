@@ -2,7 +2,7 @@
 // field draws its text, the cursor, a chevron per line, TEMP and the bar. It
 // wraps exactly as the field does, follows typing, the caret, a selection and
 // scrolling, keeps the whole cursor in view at the bottom of a long Checklist,
-// and is gone in the frame the field hides. Undo still works. Checked in the
+// is sized again when the window narrows, and is gone in the frame the field hides. Undo still works. Checked in the
 // Card editor at phone and desktop sizes, and in the Step list.
 const assert = require('assert');
 const { openApp, sleep, editCard, seedBoard } = require('../lib');
@@ -33,10 +33,16 @@ const SIZES = [
             const $l = $(layer), text = $l.find('.term-text')[0], rect = (e) => e.getBoundingClientRect();
             const b = rect(box), l = rect(layer), view = rect($l.find('.term-view')[0]), cur = $l.find('.term-cursor')[0];
             const rows = $l.find('.term-line').get();
+            // The height the field's text needs, which only a field too short for it tells.
+            const height = box.style.height;
+            box.style.height = 0;
+            const needs = box.scrollHeight;
+            box.style.height = height;
             return {
                 text: rows.map((r) => r.textContent.replace(/\u200b/g, '')).join('\n') == box.value,
                 over: ['left', 'top', 'width', 'height'].every((k) => Math.abs(b[k] - l[k]) < 0.6),
-                wraps: text.offsetHeight == box.scrollHeight || box.scrollHeight <= box.clientHeight,
+                wraps: text.offsetHeight == needs,
+                cut: needs > box.clientHeight,
                 scrolled: Math.abs(rect(text).top - view.top + box.scrollTop) < 0.6,
                 now: rows.findIndex((r) => r.matches('.term-now')),
                 cursor: cur ? cur.textContent : null,
@@ -75,6 +81,14 @@ const SIZES = [
             d = await drawn(NAME);
             fits(d, size + ' emoji');
             assert.strictEqual(d.cursor, '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}', size + ': an emoji is not split');
+
+            // A long name still shows whole once the window narrows.
+            await page.keyboard.type(LONG);
+            await page.setViewport({ ...viewport, width: 340 });
+            d = await drawn(NAME);
+            fits(d, size + ' narrowed');
+            assert.strictEqual(d.cut, false, size + ': the narrowed name is not cut off');
+            await page.setViewport(viewport);
 
             // The Checklist: its Steps counted, only a Temp Step's TEMP marked.
             await caret(BOX, 0);

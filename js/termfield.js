@@ -17,7 +17,9 @@
  * A layer appears at the field's first input or focus and goes once the field is
  * hidden or removed, before the next paint. It is drawn again on input,
  * a selection change, focus and a change of the field's size, and moved on scroll. Code that
- * sets a field's value while it is showing must trigger 'input' on it or focus it.
+ * sets a field's value while it is showing must trigger 'input' on it, or focus it
+ * if it isn't focused yet. This file triggers 'input' on every drawn field when the
+ * window's size changes and when the font loads, so the page sizes it to its text again.
  */
 (function () {
   var layers = new Map();  // textarea → { layer, view, text, where, count, drawn }
@@ -190,9 +192,14 @@
 
   document.documentElement.style.setProperty('--term-inset', textareaInset() + 'px');
 
-  // Loaded ahead of the first edit. A field already open is sized again, as
-  // its text may wrap differently in the font.
-  document.fonts.load('500 18px "Fira Code"').then(function () {
+  // The text may wrap differently at another width or in another font.
+  function sizeAgain()
+  {
     layers.forEach(function (f, box) { $(box).trigger('input'); });
-  });
+  }
+
+  window.addEventListener('resize', sizeAgain);
+
+  // Loaded ahead of the first edit.
+  document.fonts.load('500 18px "Fira Code"').then(sizeAgain);
 }());
