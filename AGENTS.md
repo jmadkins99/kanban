@@ -67,8 +67,8 @@ The tests' mechanics, and which suite to run when, are in `tests/README.md`.
 
 ## Finding your way in index.html
 
-`index.html` is one ~3,700-line file of markup and script; its CSS lives in
-`css/kanban.css` (~1,800 lines). `grep -n '@section' index.html css/kanban.css`
+`index.html` is one long file of markup and script; its CSS lives in
+`css/kanban.css`. `grep -n '@section' index.html css/kanban.css`
 lists their sections with line numbers; read one section's range at a time. A
 new block gets its own `// @section <name>` (or `/* @section <name> */` in CSS)
 line.
