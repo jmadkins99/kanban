@@ -9,7 +9,7 @@
 // comes first.
 const { sleep } = require('../../lib');
 
-const steps = ['Shower', 'Brush teeth', 'Make the bed', 'Clean the kitchen', 'Eat dinner', 'Pack the bag', 'Lights out'];
+const steps = ['Shower', 'Brush teeth', 'Make the bed', 'Clean the kitchen', 'Eat dinner', 'TEMP Pack the bag', 'Lights out'];
 
 async function read(page) {
     const opened = await page.evaluate(() => {

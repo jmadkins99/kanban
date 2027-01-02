@@ -1,4 +1,4 @@
-// A long Checklist box stops at 35% of the screen height and scrolls inside
+// A long Checklist box stops at 44% of the screen height and scrolls inside
 // itself, at iPhone 15 Pro size (393x852), and a tap on the dimmed board below
 // the editor closes it. On a screen too short for the whole editor (393x520, a
 // phone with the keyboard up), the editor scrolls instead of squeezing its
@@ -30,7 +30,7 @@ const { openApp, sleep, editCard } = require('../lib');
 
         await editCard(page, card);
         const tall = await measure();
-        assert.ok(tall.box <= tall.vh * 0.35 + 0.5, 'the Checklist box stops at 35% of the screen height (' + tall.vh * 0.35 + 'px): ' + tall.box);
+        assert.ok(tall.box <= tall.vh * 0.44 + 0.5, 'the Checklist box stops at 44% of the screen height (' + tall.vh * 0.44 + 'px): ' + tall.box);
         assert.ok(tall.boxScrolls, 'the Checklist box scrolls inside itself');
         await page.mouse.click(5, tall.vh - 5);
         await page.waitForFunction((sel) => !$(sel).hasClass('editing'), { timeout: 5000 }, card)

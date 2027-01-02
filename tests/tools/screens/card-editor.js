@@ -1,6 +1,6 @@
 // The Card editor open on a Recurring Card with daily picked and Mon, Tue, Wed
 // and Thu highlighted on the week strip, on a fixed Saturday. The Card has a
-// long Checklist (17 Steps that wrap): the Checklist box stops at 35% of the
+// long Checklist (17 Steps that wrap): the Checklist box stops at 44% of the
 // screen and scrolls inside itself, and the week strip and Delete keep their
 // full height (#200). `card-editor` is shot at phone and desktop sizes with
 // the box at its top; `card-editor-box-bottom` is shot at phone size only,

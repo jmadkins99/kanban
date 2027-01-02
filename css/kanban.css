@@ -329,8 +329,7 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 	padding-bottom: 6px;
 }
 
-.board .card .text,
-.board .card .edit {
+.board .card .text {
 	padding: 5px 10px 0;
 	margin-right: 15px;
 	min-height: 100%;
@@ -377,7 +376,6 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 /***/
 .board .card .edit {
 	display: none;
-	border: none;
 }
 
 .board .card.editing {
@@ -392,7 +390,6 @@ body:not(.card-editor-open) .board .head .menu:hover .teaser {
 
 .board .card.editing .edit {
 	display: block;
-	resize: none;
 }
 
 /* @section Group outline */
@@ -1452,8 +1449,7 @@ button {
 .board .card.late .card-prio .prio-recurring { color: #ff5630; }
 
 /* The icon at the Card's very left, level with its first line. */
-.board .card .text,
-.board .card .edit {
+.board .card .text {
 	padding-left: calc( var(--lh) * 1px + 12px );
 }
 
@@ -1576,11 +1572,187 @@ button {
 	font-weight: bold;
 }
 
+/* @section Terminal text fields */
+/* The Card's name and Checklist boxes in the Card editor and the Step list's
+   box, drawn like a terminal by js/termfield.js. The textarea's own text is
+   transparent: .term-layer on top draws it again, so the two share every
+   property that places a letter. */
+@font-face {
+	font-family: 'Fira Code'; /* fonts/FiraCode-OFL.txt */
+	src: url(../fonts/FiraCode-VF.woff2) format('woff2');
+	font-weight: 300 700;
+	font-display: swap;
+}
+
+textarea.term-field,
+.term-text,
+.term-probe {
+	font: 500 18px/30px 'Fira Code', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+	font-kerning: none;
+	font-variant-ligatures: none;
+	letter-spacing: 0;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+textarea.term-field {
+	width: 100%;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 12px 16px 14px 42px;
+	border: 0 solid transparent;
+	border-top-width: 30px; /* the bar's place */
+	border-radius: 4px 14px 14px;
+	background: linear-gradient(100deg, color-mix(in srgb, var(--accent-deep) 75%, #080812), #0a0a14 75%) border-box;
+	box-shadow: 0 0 0 1px #ffffff12; /* not inset: that would follow the padding box, under the bar */
+	color: transparent;
+	caret-color: transparent;
+	text-shadow: none;
+	resize: none;
+	scrollbar-width: none;
+	transition: box-shadow 160ms;
+}
+
+.term-field::-webkit-scrollbar {
+	display: none;
+}
+
+.term-field::selection {
+	background: rgba(140, 150, 200, .35);
+	color: transparent;
+}
+
+.term-field:focus {
+	box-shadow: 0 0 0 1px var(--accent-muted), 0 0 0 5px rgba(var(--accent-rgb), .45);
+}
+
+.term-layer {
+	position: absolute;
+	z-index: 1;
+	overflow: hidden;
+	border-radius: 4px 14px 14px;
+	pointer-events: none;
+	text-align: left;
+	text-shadow: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.term-view {
+	position: absolute;
+	inset: 30px 0 0;
+	overflow: hidden;
+}
+
+.term-text {
+	display: block;
+	padding: 12px calc(16px + var(--term-inset, 0px)) 14px calc(42px + var(--term-inset, 0px));
+	color: #e8e8f0;
+}
+
+.term-line {
+	display: block;
+	position: relative;
+}
+
+.term-line::before {
+	content: '\276F';
+	position: absolute;
+	left: -27px;
+	color: var(--accent-muted);
+}
+
+.term-field:focus + .term-layer .term-now::before,
+.edit + .term-layer .term-line::before {
+	color: color-mix(in srgb, var(--accent-pale) 60%, #fff);
+}
+
+.term-temp {
+	color: #ff9ec4;
+}
+
+/* A 3px beam at the left of its letter. */
+.term-cursor {
+	position: relative;
+	padding: 2px 0;
+}
+
+.term-field:focus + .term-layer .term-cursor::before {
+	content: '';
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: 3px;
+	background: #fff;
+	animation: term-blink 1.1s steps(1) .5s infinite;
+}
+
+@keyframes term-blink {
+	50% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.term-field:focus + .term-layer .term-cursor::before {
+		animation: none;
+	}
+}
+
+.term-bar {
+	position: absolute;
+	inset: 0 0 auto;
+	display: flex;
+	height: 30px;
+	color: #fff;
+	font: 500 13px/30px 'Fira Code', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+	white-space: nowrap;
+}
+
+/* Two arrow-shaped segments, the second tucked under the first one's point. */
+.term-where,
+.term-what {
+	clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%);
+}
+
+.term-where {
+	z-index: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	padding: 0 24px 0 14px;
+	background: var(--accent-pale);
+	color: #07070f;
+	font-weight: 600;
+}
+
+.term-what {
+	flex: none;
+	margin-left: -11px;
+	padding: 0 26px 0 24px;
+	background: var(--accent-hi);
+}
+
+.term-count {
+	flex: none;
+	margin-left: auto;
+	padding: 0 14px;
+	color: #c9c9dc;
+}
+
+/* js/termfield.js measures a textarea's hidden side padding with it. */
+.term-probe {
+	position: absolute;
+	visibility: hidden;
+	box-sizing: content-box;
+	width: calc(10ch + 3px);
+	padding: 0;
+	border: 0;
+}
+
 /* @section Card editor: Checklist box */
 /* "Add checklist" under the Schedule line, and its box of one Step per line,
-   which grows with its lines up to 35vh, then scrolls. */
+   which grows with its lines up to 44vh, then scrolls. */
 .board .card.in-editor.sched-on .card-checklist {
 	order: 3;
+	position: relative; /* its box's .term-layer is placed in it */
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -1605,28 +1777,12 @@ button {
 
 .board .card .checklist-text {
 	display: none;
-	width: 100%;
-	min-height: 52px;
-	box-sizing: border-box;
-	margin: 0;
-	padding: 12px;
-	border: 1px solid var(--accent-muted);
-	border-radius: 8px;
-	background: #1c1c30;
-	color: #e6e6f2;
-	font-size: 16px;
-	line-height: 1.4;
-	resize: none;
 	overflow-y: auto;
-	max-height: 35vh;
+	max-height: 44vh;
 }
 
 .board .card.in-editor.check-on .checklist-text {
 	display: block;
-}
-
-.board .card .checklist-text:focus {
-	outline: 1px solid var(--accent-hi);
 }
 
 /* The Card editor, the way to edit a Card: the Card itself, lifted into a
@@ -1680,19 +1836,6 @@ button {
 
 .board .card.in-editor .edit {
 	order: 1;
-	width: 100%;
-	min-height: 52px;
-	box-sizing: border-box;
-	margin: 0;
-	padding: 12px;
-	border: 1px solid var(--accent-muted);
-	border-radius: 8px;
-	font-size: 16px;
-	line-height: 1.4;
-}
-
-.board .card.in-editor .edit:focus {
-	outline: 1px solid var(--accent-hi);
 }
 
 .board .card.in-editor .prio-pick {
@@ -2194,27 +2337,18 @@ button {
 	border-color: var(--accent);
 }
 
-.pd-sl-box {
+.pd-sl-field {
+	position: relative; /* the box's .term-layer is placed in it */
 	flex: 1;
 	min-height: 0;
-	box-sizing: border-box;
-	width: 100%;
-	margin: 0;
-	padding: 12px;
-	border: 1px solid var(--accent-muted);
-	border-radius: 8px;
-	background: #1c1c30;
-	color: #e6e6f2;
-	font-size: 16px;
-	line-height: 1.45;
-	resize: none;
+}
+
+.pd-sl-box {
+	display: block;
+	height: 100%;
 	overflow-y: auto;
 	user-select: text;
 	-webkit-user-select: text;
-}
-
-.pd-sl-box:focus {
-	outline: 1px solid var(--accent-hi);
 }
 
 .pd-sl-head {

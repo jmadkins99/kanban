@@ -179,13 +179,13 @@
 			<span class=card-prio role=img></span>
 			<div class=prio-pick role=radiogroup aria-label=Priority></div>
 			<div class=text> </div>
-			<textarea class=edit spellcheck=false></textarea>
+			<textarea class='edit term-field' spellcheck=false></textarea>
 			<div class=card-schedule><span class=sched-every-part>Every <input type=number class=sched-every min=1 step=1 aria-label="Every how many"></span>
 				<select class=sched-unit aria-label="Daily, days, weeks or months"><option value=daily>daily</option><option value=days>days</option><option value=weeks>weeks</option><option value=months>months</option></select>
 				starting <input type=date class=sched-start aria-label="Starting"></div>
 			<div class=card-week role=group aria-label="Schedule days"><button type=button aria-pressed=true>Mon</button><button type=button aria-pressed=true>Tue</button><button type=button aria-pressed=true>Wed</button><button type=button aria-pressed=true>Thu</button><button type=button aria-pressed=true>Fri</button><button type=button aria-pressed=true>Sat</button><button type=button aria-pressed=true>Sun</button></div>
 			<div class=card-checklist><label><input type=checkbox class=checklist-on> Add checklist</label>
-				<textarea class=checklist-text rows=1 spellcheck=false aria-label="Checklist, one Step per line"></textarea></div>
+				<textarea class='checklist-text term-field' rows=1 spellcheck=false aria-label="Checklist, one Step per line"></textarea></div>
 			<div class=card-due>Due <input type=date class=due-date aria-label="Due date"></div>
 			<span class=wip-timer></span>
 			<button type=button class=card-del aria-label="Delete Card">&times;</button>
@@ -253,6 +253,7 @@
 <script src="js/playdeck.js"></script>
 <script src="js/autotrace.js"></script>
 <script src="js/cardedit.js"></script>
+<script src="js/termfield.js"></script>
 
 <script type="text/javascript">
 
@@ -2475,6 +2476,7 @@
 	function openCardEditor($card)
 	{
 		$card.addClass('in-editor').attr({ role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Card editor' });
+		$card.find('.term-field').attr('data-list', getText($card.closest('.list').find('.head .text')));
 		$card.children('.edit').attr({ enterkeyhint: 'done' }).trigger('input'); // no placeholder: an empty name shows empty
 		fillPriorityPick($card, Priority.of(cardMeta($card)));
 		$('<div class=card-editor-backdrop>').appendTo('body');
@@ -3106,7 +3108,8 @@
 		});
 		$list.append($('<div class=pd-sl-edit>').append(
 			$('<div class=pd-sl-bar>').append($('<button type=button class=pd-sl-cancel>').text('Cancel'), $('<button type=button class=pd-sl-save>').text('Save')),
-			$('<textarea class=pd-sl-box spellcheck=false aria-label="Checklist, one Step per line">')));
+			$('<div class=pd-sl-field>').append($('<textarea class="pd-sl-box term-field" spellcheck=false aria-label="Checklist, one Step per line">')
+				.attr('data-list', getText($card.closest('.list').find('.head .text'))))));
 		$list.appendTo('.pd-stage');
 		var read = $list.find('.pd-sl-read')[0], row = $list.find('.pd-sl-current')[0];
 		read.scrollTop = row.offsetTop - (read.clientHeight - row.offsetHeight) / 2;
@@ -3197,7 +3200,7 @@
 		var $card = $(playDeck.cards[playDeck.index]), $box = $(playDeck.stepList).find('.pd-sl-box');
 		var check = Checklist.edited(cardMeta($card), { priority: Priority.of(cardMeta($card)), on: true, text: $box.val(), newId: newChecklistId() });
 		if (! check.steps)
-			return shakeControl($box);
+			return shakeControl($box.focus().parent()); // with the layer that draws its text
 		if (check.changed)
 		{
 			var old = cardMeta($card).checklistId;
